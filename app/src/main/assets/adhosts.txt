@@ -1,0 +1,49 @@
+# Reklamní a sledovací domény (blokují se i jejich subdomény).
+# Můžete přidat vlastní řádky nebo vložit celý seznam ve formátu hosts:
+# 0.0.0.0 example.com
+
+# Google reklamy
+doubleclick.net
+googlesyndication.com
+googleadservices.com
+adservice.google.com
+googletagservices.com
+google-analytics.com
+googletagmanager.com
+
+# Reklamní sítě a burzy
+amazon-adsystem.com
+adnxs.com
+criteo.com
+criteo.net
+pubmatic.com
+rubiconproject.com
+openx.net
+casalemedia.com
+indexww.com
+smartadserver.com
+adform.net
+adformdsp.net
+teads.tv
+3lift.com
+sharethrough.com
+bidswitch.net
+yieldlove.com
+yieldlove-ad-serving.net
+adsrvr.org
+media.net
+taboola.com
+outbrain.com
+moatads.com
+doubleverify.com
+adsafeprotected.com
+scorecardresearch.com
+quantserve.com
+
+# Česká reklama a měření
+ssp.seznam.cz
+cpex.cz
+gemius.pl
+gemius.com
+r2b2.cz
+r2b2.io
