@@ -22,7 +22,7 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Boolean) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Boolean) -> Unit, onDarkenSites: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -30,6 +30,7 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Bo
     var rememberNew by remember { mutableStateOf(settings.rememberNewSites) }
     var zoom by remember { mutableStateOf(settings.textZoom.toFloat()) }
     var menuScale by remember { mutableStateOf(settings.menuScale.toFloat()) }
+    var darkenSites by remember { mutableStateOf(settings.darkenSites) }
     var adAuto by remember { mutableStateOf(settings.adAutoUpdate) }
     var updatingAds by remember { mutableStateOf(false) }
     var updatingCatalog by remember { mutableStateOf(false) }
@@ -103,6 +104,24 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Bo
                     Switch(checked = Appearance.dark, onCheckedChange = { settings.darkMode = it; onDark(it) })
                 },
             )
+            if (Appearance.dark) {
+                ListItem(
+                    headlineContent = { Text("Ztmavit i ostatní weby") },
+                    supportingContent = {
+                        Text(
+                            if (canDarkenSites) "Barvy se upraví automaticky. Když některý web vypadá špatně, vypněte to v jeho nabídce na záložce."
+                            else "Nepodporováno: aktualizujte Android System WebView v Obchodě Play.",
+                        )
+                    },
+                    trailingContent = {
+                        Switch(checked = darkenSites && canDarkenSites, enabled = canDarkenSites, onCheckedChange = {
+                            darkenSites = it
+                            settings.darkenSites = it
+                            onDarkenSites()
+                        })
+                    },
+                )
+            }
             ListItem(
                 headlineContent = { Text("Velikost písma na webech: ${zoom.roundToInt()} %") },
                 supportingContent = {

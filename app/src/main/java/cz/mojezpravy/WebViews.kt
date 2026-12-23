@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -97,6 +98,14 @@ private const val MEDIA_GUARD_JS = """
     })();
 """
 
+/** Umí tohle WebView ztmavit web, který vlastní tmavou verzi nemá? */
+val canDarkenSites: Boolean get() = WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)
+
+/** Projeví se jen v tmavém motivu a jen u webů bez vlastní tmavé verze. Platí hned, bez načtení. */
+fun WebView.allowDarkening(allowed: Boolean) {
+    if (canDarkenSites) WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, allowed)
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 fun createWebView(
     context: Context,
@@ -157,6 +166,7 @@ class WebViewCache(private val settings: AppSettings) {
     private val views = HashMap<String, SiteWebView>()
     private val signatures = HashMap<String, String>()
     private val profileOf = HashMap<String, String>()
+    private val darken = HashMap<String, Boolean>()
 
     /** Průběh načítání stránky (0–100) podle id webu, pro ukazatel pod záložkami. */
     val progress = mutableStateMapOf<String, Int>()
@@ -165,6 +175,8 @@ class WebViewCache(private val settings: AppSettings) {
 
     fun get(context: Context, s: Source): SiteWebView {
         val sig = signature(s)
+        darken[s.id] = s.darken
+        views[s.id]?.allowDarkening(settings.darkenSites && s.darken)
         views[s.id]?.let { if (signatures[s.id] == sig) return it else destroy(s.id) }
         val profile = Profiles.forSource(s)
         val blockThisSite = s.blockAds
@@ -176,6 +188,7 @@ class WebViewCache(private val settings: AppSettings) {
             acceptThirdPartyCookies = !blockThisSite,
             onProgress = { progress[s.id] = it },
         )
+        wv.allowDarkening(settings.darkenSites && s.darken)
         wv.open(s.url)
         views[s.id] = wv
         signatures[s.id] = sig
@@ -207,7 +220,10 @@ class WebViewCache(private val settings: AppSettings) {
 
     /** Otevřené stránky si po změně motivu znovu zjistí, jestli mají být tmavé. */
     fun refreshAppearance() {
-        views.values.forEach { it.dispatchConfigurationChanged(it.resources.configuration) }
+        views.forEach { (id, wv) ->
+            wv.allowDarkening(settings.darkenSites && darken[id] != false)
+            wv.dispatchConfigurationChanged(wv.resources.configuration)
+        }
     }
 
     /** Smaže přihlášení a data jednoho webu. */

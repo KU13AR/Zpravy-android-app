@@ -10,7 +10,7 @@ Komunikuj se mnou česky. UI aplikace je česky.
 - Žádné další knihovny bez zeptání. Žádný backend, žádné API klíče.
 
 ## Stav
-Verze 0.7 (jednotné pořadí, řazení tažením, tmavý režim, provázanější ovládání) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
+Verze 0.7.1 (volitelné ztmavení webů bez vlastní tmavé verze) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
 
 Sestavení: `gradlew assembleDebug`, `JAVA_HOME` = `%USERPROFILE%\.jdks\jbr-21.0.13.1`.
 Java 25 z Android Studia s Gradle 8.11.1 nefunguje.
@@ -49,7 +49,7 @@ DETAIL WEBU: název, úvodní stránka (i jazyková verze), kategorie, složka,
   (přepínače a složka platí hned, texty se ukládají; Zpět se na neuložené zeptá a vrací tam, odkud se přišlo)
 
 NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), výchozí „pamatovat přihlášení“
-  pro nové weby, stav podpory profilů, tmavý režim, velikost písma na webech, velikost hlavního menu, aktualizace katalogu, o aplikaci
+  pro nové weby, stav podpory profilů, tmavý režim, ztmavit i ostatní weby, velikost písma na webech, velikost hlavního menu, aktualizace katalogu, o aplikaci
 ```
 
 ## Klíčová rozhodnutí
@@ -79,7 +79,9 @@ NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), v
   řádek se kreslí nad ním. Složka má na konci řádek `EndRow`, podle něj se pozná „poslední ve složce“ a „těsně pod ní“.
   Pro TalkBack mají řádky akce Posunout nahoru/dolů.
 - **Tmavý režim** (`Theme.kt`): jen podle přepínače, ne podle systému. Weby ho poznají z motivu aktivity
-  (`isLightTheme` → `prefers-color-scheme`), nic se násilně nepřebarvuje. Export je vždy světlý.
+  (`isLightTheme` → `prefers-color-scheme`), ostatní zůstanou světlé.
+  Volitelně (`darkenSites`, výchozí vypnuto) je ztmaví WebView samo (algorithmic darkening), u jednoho webu jde
+  vypnout (`Source.darken`, volba je vidět, jen když je ztmavování zapnuté). Export je vždy světlý.
 - **Zpět na hlavní obrazovce** aplikaci jen schová (`moveTaskToBack`), aby se neztratila rozečtená stránka.
 - **Hlášky s tlačítkem** (`notify` v `MainActivity.kt`): Vrátit, Otevřít, jednorázová nápověda k záložkám.
 - **Přejíždění** (`SwipeHost.kt`): gesto se stránce vezme, jen když je jasně vodorovné, nezačalo u kraje
@@ -102,5 +104,4 @@ NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), v
 
 ## Nápady na později (nedělat bez zeptání)
 - Pull-to-refresh
-- Přebarvení webů bez vlastní tmavé verze (algorithmic darkening)
 - Režim čtení (jen text článku), uložit na později

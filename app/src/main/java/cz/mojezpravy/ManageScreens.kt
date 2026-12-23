@@ -231,6 +231,8 @@ fun DetailScreen(
     source: Source,
     bar: List<BarItem>,
     onBarChange: (List<BarItem>) -> Unit,
+    /** Ztmavování webů je zapnuté, jde ho tu vypnout pro tenhle web. */
+    canDarken: Boolean,
     /** Přepínače platí hned, bez uložení. */
     onUpdate: (Source) -> Unit,
     onSave: (Source) -> Unit,
@@ -293,6 +295,13 @@ fun DetailScreen(
                 supportingContent = { Text("Vypněte u webu s předplatným nebo když se něco nenačítá.") },
                 trailingContent = { Switch(checked = source.blockAds, onCheckedChange = { onUpdate(source.copy(blockAds = it)) }) },
             )
+            if (canDarken) {
+                ListItem(
+                    headlineContent = { Text("Ztmavit web") },
+                    supportingContent = { Text("Vypněte, když web v tmavém režimu vypadá špatně.") },
+                    trailingContent = { Switch(checked = source.darken, onCheckedChange = { onUpdate(source.copy(darken = it)) }) },
+                )
+            }
             ListItem(
                 modifier = Modifier.clickable { moving = true },
                 headlineContent = { Text("Složka: ${bar.folderOf(source.id)?.name ?: "žádná"}") },

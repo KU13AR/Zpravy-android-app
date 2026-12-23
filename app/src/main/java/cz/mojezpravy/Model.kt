@@ -9,6 +9,7 @@ import org.json.JSONObject
  * @param enabled zobrazit v záložkách
  * @param rememberLogin pamatovat přihlášení a volby webu (jazyk…) v jeho vlastním profilu
  * @param blockAds blokovat reklamy na tomto webu (vypněte např. u webu s předplatným)
+ * @param darken smí se web bez vlastní tmavé verze ztmavit (jen když je to zapnuté v nastavení)
  */
 data class Source(
     val id: String,
@@ -19,6 +20,7 @@ data class Source(
     val custom: Boolean = false,
     val rememberLogin: Boolean = true,
     val blockAds: Boolean = true,
+    val darken: Boolean = true,
 )
 
 /**
@@ -112,6 +114,7 @@ class SourceStore(context: Context) {
                     custom = o.optBoolean("custom", false),
                     rememberLogin = o.optBoolean("rememberLogin", true),
                     blockAds = o.optBoolean("blockAds", true),
+                    darken = o.optBoolean("darken", true),
                 )
             }
         } catch (e: Exception) {
@@ -131,6 +134,7 @@ class SourceStore(context: Context) {
                 put("custom", it.custom)
                 put("rememberLogin", it.rememberLogin)
                 put("blockAds", it.blockAds)
+                put("darken", it.darken)
             })
         }
         prefs.edit().putString("sources_v2", arr.toString()).apply()
@@ -169,6 +173,11 @@ class AppSettings(context: Context) {
     var darkMode: Boolean
         get() = prefs.getBoolean("dark", false)
         set(v) = prefs.edit().putBoolean("dark", v).apply()
+
+    /** V tmavém režimu ztmavit i weby, které vlastní tmavou verzi nemají. */
+    var darkenSites: Boolean
+        get() = prefs.getBoolean("darken_sites", false)
+        set(v) = prefs.edit().putBoolean("darken_sites", v).apply()
 
     /** Nápověda k podržení záložky už byla potvrzená. */
     var tabHintSeen: Boolean

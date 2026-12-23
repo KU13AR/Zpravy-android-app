@@ -35,6 +35,8 @@ fun ReaderScreen(
     cache: WebViewCache,
     /** Velikost lišty, záložek a jejich nabídek v procentech. */
     menuScale: Int,
+    /** Ztmavování webů je zapnuté, jde ho vypnout pro jeden web. */
+    canDarken: Boolean,
     onUpdateSource: (Source) -> Unit,
     onForgetLogin: (Source) -> Unit,
     onRemoveSource: (Source) -> Unit,
@@ -126,6 +128,7 @@ fun ReaderScreen(
                             sources = sources,
                             current = current,
                             menuScale = menuScale,
+                            canDarken = canDarken,
                             rowHidden = folderRowHidden,
                             onRowHidden = { folderRowHidden = it },
                             onBarChange = onBarChange,
@@ -191,6 +194,7 @@ private fun SourceTabs(
     sources: List<Source>,
     current: Source,
     menuScale: Int,
+    canDarken: Boolean,
     rowHidden: Boolean,
     onRowHidden: (Boolean) -> Unit,
     onSiteClick: (Source) -> Unit,
@@ -211,7 +215,7 @@ private fun SourceTabs(
     fun siteOf(key: String) = sites[key.removePrefix("s:")]
     val siteMenu: @Composable (String, () -> Unit) -> Unit = { key, onClose ->
         siteOf(key)?.let {
-            SiteMenu(it, menuScale, onClose, onMove = { moving = it }, onUpdateSource, onForgetLogin, onHideSource, onEdit = { onEditSource(it.id) }, onRemove = { removing = it })
+            SiteMenu(it, menuScale, canDarken, onClose, onMove = { moving = it }, onUpdateSource, onForgetLogin, onHideSource, onEdit = { onEditSource(it.id) }, onRemove = { removing = it })
         }
     }
 
@@ -278,6 +282,7 @@ private fun SourceTabs(
 private fun SiteMenu(
     s: Source,
     menuScale: Int,
+    canDarken: Boolean,
     onClose: () -> Unit,
     onMove: () -> Unit,
     onUpdateSource: (Source) -> Unit,
@@ -299,6 +304,13 @@ private fun SiteMenu(
                 trailingIcon = { if (s.blockAds) Icon(Icons.Filled.Check, contentDescription = "zapnuto") },
                 onClick = { onClose(); onUpdateSource(s.copy(blockAds = !s.blockAds)) },
             )
+            if (canDarken) {
+                DropdownMenuItem(
+                    text = { Text("Ztmavit web") },
+                    trailingIcon = { if (s.darken) Icon(Icons.Filled.Check, contentDescription = "zapnuto") },
+                    onClick = { onClose(); onUpdateSource(s.copy(darken = !s.darken)) },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Zapomenout přihlášení") },
                 onClick = { onClose(); onForgetLogin(s) },

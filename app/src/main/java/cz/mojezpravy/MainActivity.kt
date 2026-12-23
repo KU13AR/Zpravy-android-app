@@ -183,6 +183,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                 onSelect = ::select,
                 cache = cache,
                 menuScale = settings.menuScale,
+                canDarken = Appearance.dark && settings.darkenSites,
                 onUpdateSource = ::updateSource,
                 onForgetLogin = { s ->
                     cache.forgetLogin(context, s)
@@ -224,6 +225,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                         source = s,
                         bar = bar,
                         onBarChange = ::updateBar,
+                        canDarken = Appearance.dark && settings.darkenSites,
                         onUpdate = ::updateSource,
                         onSave = { updateSource(it); route = detailFrom },
                         onForgetLogin = {
@@ -256,6 +258,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
             route == Routes.SETTINGS -> SettingsScreen(
                 settings = settings,
                 onTextZoom = { cache.applyTextZoom(it) },
+                onDarkenSites = { cache.refreshAppearance() },
                 onDark = {
                     Appearance.apply(context as MainActivity, it)
                     cache.refreshAppearance()
@@ -310,7 +313,10 @@ fun AnonymousOverlay(
             textZoom = settings.textZoom,
             acceptThirdPartyCookies = false,
             onProgress = {},
-        ).apply { open(url) }
+        ).apply {
+            allowDarkening(settings.darkenSites)
+            open(url)
+        }
     }
     DisposableEffect(Unit) {
         onDispose {

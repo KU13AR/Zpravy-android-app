@@ -1,6 +1,6 @@
 # Zprávy
 
-Osobní Android čtečka zpravodajských webů. Aktuální verze je 0.7. Vytvořil Kuba, vibe coded with Claude.
+Osobní Android čtečka zpravodajských webů. Aktuální verze je 0.7.1. Vytvořil Kuba, vibe coded with Claude.
 
 ## Co umí
 - Záložky s celými weby, řazení tažením, složky a přejíždění prstem mezi weby
@@ -8,7 +8,7 @@ Osobní Android čtečka zpravodajských webů. Aktuální verze je 0.7. Vytvoř
 - Oddělené přihlášení pro každý web a anonymní režim
 - Videa včetně chráněných (DRM) a přes celou obrazovku
 - Horní lišta, která se při čtení schová, a nastavitelná velikost menu
-- Tmavý režim
+- Tmavý režim, volitelně i pro weby bez vlastní tmavé verze
 - Export do PDF: čistý článek, nebo celá stránka bez reklam
 - Katalog médií z Wikidat
 
