@@ -5,8 +5,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Lišta záložek: vlastní pořadí webů a volitelných složek, nezávislé na kategoriích.
- * Vypnuté weby v liště nejsou, jen ve složce si drží své místo.
+ * Jediné pořadí webů a volitelných složek, společné pro záložky i správu webů, nezávislé na kategoriích.
+ * Vypnuté weby si drží své místo, v záložkách se jen neukazují.
  */
 sealed interface BarItem {
     val key: String
@@ -23,27 +23,28 @@ data class FolderItem(
     /** Web naposledy otevřený v této složce. */
     val lastSite: String? = null,
 ) : BarItem {
-    override val key get() = "f:$id"
+    override val key get() = folderKey(id)
 }
 
 fun siteKey(siteId: String) = "s:$siteId"
+
+fun folderKey(id: String) = "f:$id"
 
 val List<BarItem>.folders: List<FolderItem> get() = filterIsInstance<FolderItem>()
 
 fun List<BarItem>.folderOf(siteId: String): FolderItem? = folders.firstOrNull { siteId in it.sites }
 
-/** Srovná lištu se seznamem webů: odebere zrušené a vypnuté, nově zapnuté přidá na konec. */
+/** Srovná lištu se seznamem webů: odebere zrušené, nové přidá na konec. */
 fun List<BarItem>.reconcile(sources: List<Source>): List<BarItem> {
     val known = sources.map { it.id }.toSet()
-    val enabled = sources.filter { it.enabled }.map { it.id }.toSet()
     val placed = HashSet<String>()
     val kept = mapNotNull { item ->
         when (item) {
-            is SiteItem -> item.takeIf { it.siteId in enabled && placed.add(it.siteId) }
+            is SiteItem -> item.takeIf { it.siteId in known && placed.add(it.siteId) }
             is FolderItem -> item.copy(sites = item.sites.filter { it in known && placed.add(it) })
         }
     }
-    return kept + sources.groupedOrder().filter { it.enabled && it.id !in placed }.map { SiteItem(it.id) }
+    return kept + sources.groupedOrder().filter { it.id !in placed }.map { SiteItem(it.id) }
 }
 
 /** Zapnuté weby v pořadí lišty včetně webů uvnitř složek. */
@@ -104,6 +105,67 @@ private fun <T> List<T>.reorderBy(keys: List<String>, keyOf: (T) -> String): Lis
     val next = keys.mapNotNull { byKey[it] }.iterator()
     val moved = keys.toSet()
     return map { if (keyOf(it) in moved) next.next() else it }
+}
+
+/** Řádek správy webů. Složka má na konci vlastní řádek, aby šlo web pustit do ní i těsně pod ni. */
+sealed interface BarRow {
+    val key: String
+}
+
+data class SiteRow(val siteId: String, val folderId: String?) : BarRow {
+    override val key get() = siteKey(siteId)
+}
+
+data class FolderRow(val folder: FolderItem) : BarRow {
+    override val key get() = folder.key
+}
+
+data class EndRow(val folderId: String) : BarRow {
+    override val key get() = "e:$folderId"
+}
+
+fun isDraggable(rowKey: String) = rowKey.startsWith("s:") || rowKey.startsWith("f:")
+
+private fun BarItem.rows(): List<BarRow> = when (this) {
+    is SiteItem -> listOf(SiteRow(siteId, null))
+    is FolderItem -> listOf(FolderRow(this)) + sites.map { SiteRow(it, id) } + EndRow(id)
+}
+
+fun List<BarItem>.rows(): List<BarRow> = flatMap { it.rows() }
+
+/** Řádky, které položka přeskočí při posunu o krok. Web jeden, složka celou sousední položku. Na kraji null. */
+fun List<BarItem>.neighborRows(key: String, down: Boolean): List<BarRow>? {
+    val step = if (down) 1 else -1
+    val top = indexOfFirst { it is FolderItem && it.key == key }
+    if (top >= 0) return getOrNull(top + step)?.rows()
+    val rows = rows()
+    val at = rows.indexOfFirst { it.key == key }
+    return if (at < 0) null else rows.getOrNull(at + step)?.let(::listOf)
+}
+
+/** Posune web nebo složku o krok. Web při tom vstupuje do složek a vystupuje z nich. */
+fun List<BarItem>.moved(key: String, down: Boolean): List<BarItem> {
+    if (neighborRows(key, down) == null) return this
+    val step = if (down) 1 else -1
+    val top = indexOfFirst { it is FolderItem && it.key == key }
+    if (top >= 0) return toMutableList().apply { add(top + step, removeAt(top)) }
+    val rows = rows().toMutableList()
+    val at = rows.indexOfFirst { it.key == key }
+    rows.add(at + step, rows.removeAt(at))
+    val result = mutableListOf<BarItem>()
+    var folder: FolderItem? = null
+    rows.forEach { row ->
+        val open = folder
+        when (row) {
+            is FolderRow -> folder = row.folder.copy(sites = emptyList())
+            is SiteRow -> if (open == null) result += SiteItem(row.siteId) else folder = open.copy(sites = open.sites + row.siteId)
+            is EndRow -> {
+                open?.let(result::add)
+                folder = null
+            }
+        }
+    }
+    return result
 }
 
 /** Uložená lišta. Bez uložených dat vznikne z dosavadního pořadí záložek. */

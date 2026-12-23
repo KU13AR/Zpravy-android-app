@@ -160,7 +160,7 @@ class SitePage(val web: SiteWebView) : FrameLayout(web.context) {
         setContent {
             val failure = web.failure
             if (failure != null) {
-                MaterialTheme(colorScheme = lightColorScheme(primary = Accent)) {
+                AppTheme {
                     FailureScreen(failure, onRetry = { web.refresh() }, onBrowser = { openInBrowser(context, failure.browserUrl) })
                 }
             }

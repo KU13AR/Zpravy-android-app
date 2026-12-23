@@ -124,6 +124,14 @@ function mzExport() {
   [copy.documentElement, copy.body].forEach(function (e) {
     var unlock = { overflow: e === copy.body ? 'visible' : 'auto', height: 'auto', 'max-height': 'none', position: 'static', filter: 'none', 'touch-action': 'auto' };
     for (var name in unlock) e.style.setProperty(name, unlock[name], 'important');
+    // Tmavá verze webu se netiskne
+    (e.getAttribute('class') || '').split(/\s+/).forEach(function (c) {
+      if (/^(is-|theme-|mode-)?dark(-mode|-theme)?$/i.test(c)) e.classList.remove(c);
+    });
+    ['data-theme', 'data-mode', 'data-color-scheme', 'data-color-mode', 'data-bs-theme'].forEach(function (a) {
+      if (/dark/i.test(e.getAttribute(a) || '')) e.setAttribute(a, 'light');
+    });
+    e.style.setProperty('color-scheme', 'light', 'important');
   });
   var extra = copy.createElement('style');
   extra.textContent = css +

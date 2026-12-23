@@ -22,7 +22,7 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Boolean) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -96,6 +96,13 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onBack: () 
             )
 
             GroupHeader("Vzhled")
+            ListItem(
+                headlineContent = { Text("Tmavý režim") },
+                supportingContent = { Text("Ztmaví aplikaci a weby, které mají vlastní tmavou verzi.") },
+                trailingContent = {
+                    Switch(checked = Appearance.dark, onCheckedChange = { settings.darkMode = it; onDark(it) })
+                },
+            )
             ListItem(
                 headlineContent = { Text("Velikost písma na webech: ${zoom.roundToInt()} %") },
                 supportingContent = {

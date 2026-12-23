@@ -205,6 +205,11 @@ class WebViewCache(private val settings: AppSettings) {
         views.values.forEach { it.settings.textZoom = zoom }
     }
 
+    /** Otevřené stránky si po změně motivu znovu zjistí, jestli mají být tmavé. */
+    fun refreshAppearance() {
+        views.values.forEach { it.dispatchConfigurationChanged(it.resources.configuration) }
+    }
+
     /** Smaže přihlášení a data jednoho webu. */
     fun forgetLogin(context: Context, s: Source) {
         destroy(s.id)

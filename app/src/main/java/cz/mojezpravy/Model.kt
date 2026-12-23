@@ -87,19 +87,6 @@ fun List<Source>.groupedOrder(): List<Source> {
     return groups.flatMap { g -> filter { it.group == g } }
 }
 
-/** Posune zdroj nahoru/dolů v rámci jeho kategorie. */
-fun List<Source>.moveWithinGroup(id: String, direction: Int): List<Source> {
-    val index = indexOfFirst { it.id == id }
-    val item = getOrNull(index) ?: return this
-    var j = index + direction
-    while (j in indices && this[j].group != item.group) j += direction
-    if (j !in indices) return this
-    return toMutableList().also {
-        it[index] = it[j]
-        it[j] = item
-    }
-}
-
 /** Doména bez www., pro porovnání, jestli už web v seznamu je. */
 fun hostOf(url: String): String =
     (android.net.Uri.parse(url).host ?: url).lowercase().removePrefix("www.")
@@ -177,6 +164,16 @@ class AppSettings(context: Context) {
     var menuScale: Int
         get() = prefs.getInt("menu_scale", 100)
         set(v) = prefs.edit().putInt("menu_scale", v).apply()
+
+    /** Tmavý vzhled aplikace a webů, které tmavou verzi mají. */
+    var darkMode: Boolean
+        get() = prefs.getBoolean("dark", false)
+        set(v) = prefs.edit().putBoolean("dark", v).apply()
+
+    /** Nápověda k podržení záložky už byla potvrzená. */
+    var tabHintSeen: Boolean
+        get() = prefs.getBoolean("hint_tabs", false)
+        set(v) = prefs.edit().putBoolean("hint_tabs", v).apply()
 
     var lastTab: String?
         get() = prefs.getString("last_tab", null)

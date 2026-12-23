@@ -10,7 +10,7 @@ Komunikuj se mnou česky. UI aplikace je česky.
 - Žádné další knihovny bez zeptání. Žádný backend, žádné API klíče.
 
 ## Stav
-Verze 0.6 (schovávání řádku složky, velikost hlavního menu) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
+Verze 0.7 (jednotné pořadí, řazení tažením, tmavý režim, provázanější ovládání) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
 
 Sestavení: `gradlew assembleDebug`, `JAVA_HOME` = `%USERPROFILE%\.jdks\jbr-21.0.13.1`.
 Java 25 z Android Studia s Gradle 8.11.1 nefunguje.
@@ -31,22 +31,25 @@ HLAVNÍ OBRAZOVKA
 ├─ Záložky zapnutých webů
 │   ├─ klepnutí na aktivní záložku → úvodní stránka webu
 │   ├─ podržet a pustit → Pamatovat přihlášení, Blokovat reklamy, Zapomenout přihlášení,
-│   │    Přesunout do složky, Skrýt z lišty, Odebrat web… s potvrzením (u složky: Přejmenovat, Smazat složku)
+│   │    Přesunout do složky, Skrýt z lišty (hláška s Vrátit), Upravit web… (detail), Odebrat web… s potvrzením (u složky: Přejmenovat, Smazat složku)
 │   ├─ podržet a táhnout → změna pořadí
 │   └─ klepnutí na složku → druhý řádek s jejími weby (dalším klepnutím se schová)
 ├─ Stránka webu: přejetí doleva/doprava → další/předchozí web
-└─ ⋮ Menu: Exportovat do PDF (náhled: Článek/Celá stránka, S obrázky/Bez) · Spravovat weby · Nastavení
+└─ ⋮ Menu: Exportovat do PDF (náhled: Článek/Celá stránka, S obrázky/Bez) · Přidat a upravit weby · Nastavení
 
-SPRAVOVAT WEBY
-├─ Složky v liště (vytvořit, přejmenovat, smazat)
-├─ Moje weby podle kategorií (zaškrtnutí = v záložkách, šipky = pořadí, klepnutí → detail)
+PŘIDAT A UPRAVIT WEBY
+├─ Nová složka
+├─ Weby a složky ve stejném pořadí jako v liště (zaškrtnutí = v záložkách, tažení za ≡ = pořadí i složka,
+│    klepnutí → detail, u složky přejmenovat a smazat)
 └─ + Přidat web → Doporučené | Katalog (Wikidata/Datahub) | Zadat ručně
+     Náhled (s tlačítkem Přidat), po přidání hláška s Otevřít
 
 DETAIL WEBU: název, úvodní stránka (i jazyková verze), kategorie, složka,
   Pamatovat přihlášení, Blokovat reklamy, Zapomenout přihlášení, Odebrat web
+  (přepínače a složka platí hned, texty se ukládají; Zpět se na neuložené zeptá a vrací tam, odkud se přišlo)
 
 NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), výchozí „pamatovat přihlášení“
-  pro nové weby, stav podpory profilů, velikost písma na webech, velikost hlavního menu, aktualizace katalogu, o aplikaci
+  pro nové weby, stav podpory profilů, tmavý režim, velikost písma na webech, velikost hlavního menu, aktualizace katalogu, o aplikaci
 ```
 
 ## Klíčová rozhodnutí
@@ -69,8 +72,16 @@ NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), v
 - **Jen https** (`SiteWebView.kt`): každá adresa `http://` se při načtení převede na `https://`, uložená
   adresa zůstává. Nešifrované http se nepovoluje a chyby certifikátu se neobcházejí. Když se web
   nenačte, ukáže se vlastní obrazovka (Zkusit znovu, Otevřít v prohlížeči).
-- **Lišta** (`Bar.kt`, `TabStrip.kt`): vlastní pořadí webů a složek v `bar_v1`, nezávislé na kategoriích.
+- **Lišta** (`Bar.kt`, `TabStrip.kt`): jediné pořadí webů a složek v `bar_v1`, nezávislé na kategoriích.
+  Je v něm i vypnutý web, aby si držel místo. Pořadí v `sources_v2` nic neznamená.
   `reconcile` ji srovná se seznamem webů. Aplikace sama žádnou složku nevytváří.
+- **Řazení ve správě webů** (`ManageList.kt`): gesto patří celému seznamu (řádek může při posouvání zmizet), tažený
+  řádek se kreslí nad ním. Složka má na konci řádek `EndRow`, podle něj se pozná „poslední ve složce“ a „těsně pod ní“.
+  Pro TalkBack mají řádky akce Posunout nahoru/dolů.
+- **Tmavý režim** (`Theme.kt`): jen podle přepínače, ne podle systému. Weby ho poznají z motivu aktivity
+  (`isLightTheme` → `prefers-color-scheme`), nic se násilně nepřebarvuje. Export je vždy světlý.
+- **Zpět na hlavní obrazovce** aplikaci jen schová (`moveTaskToBack`), aby se neztratila rozečtená stránka.
+- **Hlášky s tlačítkem** (`notify` v `MainActivity.kt`): Vrátit, Otevřít, jednorázová nápověda k záložkám.
 - **Přejíždění** (`SwipeHost.kt`): gesto se stránce vezme, jen když je jasně vodorovné, nezačalo u kraje
   displeje a stránka přes JavaScript potvrdí, že pod prstem není nic posuvného. V nejistotě se nepřepíná.
 - **Horní lišta** (`SlidingHeader.kt`): schování řídí svislý tah v `SwipeHost`. Obsah mění výšku jen jednou
@@ -91,5 +102,5 @@ NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), v
 
 ## Nápady na později (nedělat bez zeptání)
 - Pull-to-refresh
-- Tmavý režim i pro obsah webů (algorithmic darkening)
+- Přebarvení webů bez vlastní tmavé verze (algorithmic darkening)
 - Režim čtení (jen text článku), uložit na později

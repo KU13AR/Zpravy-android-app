@@ -38,6 +38,8 @@ fun ReaderScreen(
     onUpdateSource: (Source) -> Unit,
     onForgetLogin: (Source) -> Unit,
     onRemoveSource: (Source) -> Unit,
+    onHideSource: (Source) -> Unit,
+    onEditSource: (String) -> Unit,
     onAnonymous: (String) -> Unit,
     onExport: (Source) -> Unit,
     onNavigate: (String) -> Unit,
@@ -97,7 +99,7 @@ fun ReaderScreen(
                                             },
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Spravovat weby") },
+                                            text = { Text("Přidat a upravit weby") },
                                             onClick = { menuOpen = false; onNavigate(Routes.MANAGE) },
                                         )
                                         DropdownMenuItem(
@@ -134,6 +136,8 @@ fun ReaderScreen(
                             onUpdateSource = onUpdateSource,
                             onForgetLogin = onForgetLogin,
                             onRemoveSource = onRemoveSource,
+                            onHideSource = onHideSource,
+                            onEditSource = onEditSource,
                         )
                     }
                     val p = current?.let { cache.progress[it.id] } ?: 100
@@ -158,12 +162,13 @@ fun ReaderScreen(
                 ) {
                     Text("Nemáte zapnutý žádný zpravodajský web.")
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { onNavigate(Routes.MANAGE) }) { Text("Spravovat weby") }
+                    Button(onClick = { onNavigate(Routes.MANAGE) }) { Text("Přidat a upravit weby") }
                 }
             } else {
                 val webView = cache.get(context, current)
                 BackHandler {
-                    if (!webView.back()) (context as? Activity)?.finish()
+                    // Jen na pozadí, ukončením by se ztratila rozečtená stránka
+                    if (!webView.back()) (context as? Activity)?.moveTaskToBack(true)
                 }
                 val index = sources.indexOf(current)
                 val select by rememberUpdatedState(onSelect)
@@ -193,6 +198,8 @@ private fun SourceTabs(
     onUpdateSource: (Source) -> Unit,
     onForgetLogin: (Source) -> Unit,
     onRemoveSource: (Source) -> Unit,
+    onHideSource: (Source) -> Unit,
+    onEditSource: (String) -> Unit,
 ) {
     val sites = sources.associateBy { it.id }
     val openFolder = bar.folderOf(current.id)
@@ -204,7 +211,7 @@ private fun SourceTabs(
     fun siteOf(key: String) = sites[key.removePrefix("s:")]
     val siteMenu: @Composable (String, () -> Unit) -> Unit = { key, onClose ->
         siteOf(key)?.let {
-            SiteMenu(it, menuScale, onClose, onMove = { moving = it }, onUpdateSource, onForgetLogin, onRemove = { removing = it })
+            SiteMenu(it, menuScale, onClose, onMove = { moving = it }, onUpdateSource, onForgetLogin, onHideSource, onEdit = { onEditSource(it.id) }, onRemove = { removing = it })
         }
     }
 
@@ -249,7 +256,7 @@ private fun SourceTabs(
         RemoveSiteDialog(
             s,
             onDismiss = { removing = null },
-            onHide = { removing = null; onUpdateSource(s.copy(enabled = false)) },
+            onHide = { removing = null; onHideSource(s) },
             onRemove = { removing = null; onRemoveSource(s) },
         )
     }
@@ -275,6 +282,8 @@ private fun SiteMenu(
     onMove: () -> Unit,
     onUpdateSource: (Source) -> Unit,
     onForgetLogin: (Source) -> Unit,
+    onHide: (Source) -> Unit,
+    onEdit: () -> Unit,
     onRemove: () -> Unit,
 ) {
     DropdownMenu(expanded = true, onDismissRequest = onClose) {
@@ -300,7 +309,11 @@ private fun SiteMenu(
             )
             DropdownMenuItem(
                 text = { Text("Skrýt z lišty") },
-                onClick = { onClose(); onUpdateSource(s.copy(enabled = false)) },
+                onClick = { onClose(); onHide(s) },
+            )
+            DropdownMenuItem(
+                text = { Text("Upravit web…") },
+                onClick = { onClose(); onEdit() },
             )
             HorizontalDivider()
             DropdownMenuItem(

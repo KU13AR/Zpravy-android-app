@@ -292,7 +292,7 @@ class SwipeHost(
         text = name
         textSize = 22f
         gravity = Gravity.CENTER
-        setTextColor(Color.DKGRAY)
-        setBackgroundColor(Color.WHITE)
+        setTextColor(if (Appearance.dark) Color.LTGRAY else Color.DKGRAY)
+        setBackgroundColor(if (Appearance.dark) context.getColor(R.color.dark_background) else Color.WHITE)
     }
 }

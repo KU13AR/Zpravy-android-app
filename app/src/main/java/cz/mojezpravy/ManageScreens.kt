@@ -3,9 +3,11 @@
 package cz.mojezpravy
 
 import android.util.Patterns
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,19 +15,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -62,7 +61,8 @@ fun ManageScreen(
     sources: List<Source>,
     bar: List<BarItem>,
     onBarChange: (List<BarItem>) -> Unit,
-    onChange: (List<Source>) -> Unit,
+    listState: LazyListState,
+    onEnable: (Source, Boolean) -> Unit,
     onOpenDetail: (String) -> Unit,
     onRecommended: () -> Unit,
     onCatalog: () -> Unit,
@@ -74,11 +74,10 @@ fun ManageScreen(
     var creatingFolder by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<FolderItem?>(null) }
     var deleting by remember { mutableStateOf<FolderItem?>(null) }
-    val ordered = sources.groupedOrder()
-    val groups = ordered.map { it.group }.distinct()
+    val groups = sources.map { it.group }.distinct()
 
     Scaffold(
-        topBar = { SimpleTopBar("Spravovat weby", onBack) },
+        topBar = { SimpleTopBar("Přidat a upravit weby", onBack) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showChoice = true },
@@ -89,83 +88,34 @@ fun ManageScreen(
             )
         },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+        ManageList(
+            state = listState,
+            sources = sources,
+            bar = bar,
+            onBarChange = onBarChange,
+            onEnable = onEnable,
+            onOpenDetail = onOpenDetail,
+            onRename = { renaming = it },
+            onDelete = { deleting = it },
+            headerCount = 2,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
             item(key = "hint") {
                 Text(
-                    "Zaškrtnuté weby se zobrazují v záložkách. Klepnutím otevřete detail webu. Pořadí záložek změníte v liště: podržte záložku a táhněte.",
+                    "Zaškrtnuté weby jsou v záložkách, ve stejném pořadí jako tady. Tažením za ≡ je přesunete, i do složky. Klepnutím web upravíte.",
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 0.dp),
+                    modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp),
                 )
-            }
-            item(key = "folders") { GroupHeader("Složky v liště") }
-            bar.folders.forEach { f ->
-                item(key = f.key) {
-                    ListItem(
-                        leadingContent = { Icon(Icons.Filled.Folder, contentDescription = null) },
-                        headlineContent = { Text(f.name) },
-                        supportingContent = {
-                            val names = f.sites.mapNotNull { id -> sources.firstOrNull { it.id == id }?.name }
-                            Text(
-                                if (names.isEmpty()) "Prázdná, v liště se neukazuje. Weby přidáte v jejich detailu." else names.joinToString(", "),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        trailingContent = {
-                            Row {
-                                IconButton(onClick = { renaming = f }) { Icon(Icons.Filled.Edit, contentDescription = "Přejmenovat složku") }
-                                IconButton(onClick = { deleting = f }) { Icon(Icons.Filled.Delete, contentDescription = "Smazat složku") }
-                            }
-                        },
-                    )
-                }
             }
             item(key = "new_folder") {
                 ListItem(
                     modifier = Modifier.clickable { creatingFolder = true },
-                    leadingContent = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                    leadingContent = {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) }
+                    },
                     headlineContent = { Text("Nová složka") },
                 )
             }
-            groups.forEach { group ->
-                item(key = "g_$group") { GroupHeader(group) }
-                ordered.filter { it.group == group }.forEach { s ->
-                    item(key = s.id) {
-                        ListItem(
-                            modifier = Modifier.clickable { onOpenDetail(s.id) },
-                            headlineContent = { Text(s.name) },
-                            supportingContent = {
-                                val flags = buildList {
-                                    if (!s.rememberLogin) add("bez pamatování")
-                                    if (!s.blockAds) add("bez blokování")
-                                }
-                                Text(
-                                    (listOf(hostOf(s.url)) + flags).joinToString(" · "),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            leadingContent = {
-                                Checkbox(
-                                    checked = s.enabled,
-                                    onCheckedChange = { v -> onChange(ordered.map { if (it.id == s.id) it.copy(enabled = v) else it }) },
-                                )
-                            },
-                            trailingContent = {
-                                Row {
-                                    IconButton(onClick = { onChange(ordered.moveWithinGroup(s.id, -1)) }) {
-                                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Nahoru")
-                                    }
-                                    IconButton(onClick = { onChange(ordered.moveWithinGroup(s.id, 1)) }) {
-                                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Dolů")
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-            item(key = "bottom") { Spacer(Modifier.height(96.dp)) }
         }
     }
 
@@ -195,18 +145,21 @@ fun ManageScreen(
             text = {
                 Column {
                     ListItem(
+                        colors = dialogItemColors(),
                         modifier = Modifier.clickable { showChoice = false; onRecommended() },
                         leadingContent = { Icon(Icons.Filled.Star, contentDescription = null) },
                         headlineContent = { Text("Doporučené") },
                         supportingContent = { Text("Ověřené české a světové weby") },
                     )
                     ListItem(
+                        colors = dialogItemColors(),
                         modifier = Modifier.clickable { showChoice = false; onCatalog() },
                         leadingContent = { Icon(Icons.Filled.Language, contentDescription = null) },
                         headlineContent = { Text("Katalog") },
                         supportingContent = { Text("Tisíce médií z Wikidat, filtr podle země a jazyka") },
                     )
                     ListItem(
+                        colors = dialogItemColors(),
                         modifier = Modifier.clickable { showChoice = false; showManual = true },
                         leadingContent = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         headlineContent = { Text("Zadat ručně") },
@@ -278,6 +231,8 @@ fun DetailScreen(
     source: Source,
     bar: List<BarItem>,
     onBarChange: (List<BarItem>) -> Unit,
+    /** Přepínače platí hned, bez uložení. */
+    onUpdate: (Source) -> Unit,
     onSave: (Source) -> Unit,
     onForgetLogin: () -> Unit,
     onRemove: () -> Unit,
@@ -286,27 +241,30 @@ fun DetailScreen(
     var name by remember(source.id) { mutableStateOf(source.name) }
     var url by remember(source.id) { mutableStateOf(source.url) }
     var group by remember(source.id) { mutableStateOf(source.group) }
-    var rememberLogin by remember(source.id) { mutableStateOf(source.rememberLogin) }
-    var blockAds by remember(source.id) { mutableStateOf(source.blockAds) }
     var moving by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    val clean = normalizeUrl(url)
-    val valid = name.isNotBlank() && clean != null
+    // Obsluha tlačítek se pamatuje mezi překresleními, proto čte všechno až při použití
+    val current by rememberUpdatedState(source)
+    val valid by remember(source.id) { derivedStateOf { name.isNotBlank() && normalizeUrl(url) != null } }
+    val changed by remember(source.id) { derivedStateOf { name != current.name || url != current.url || group != current.group } }
+    var confirmLeave by remember { mutableStateOf(false) }
+
+    fun save() {
+        val address = normalizeUrl(url) ?: return
+        onSave(current.copy(name = name.trim(), url = address, group = group.trim().ifBlank { "Vlastní" }))
+    }
+    fun leave() {
+        if (changed) confirmLeave = true else onBack()
+    }
+    BackHandler { leave() }
 
     Scaffold(
         topBar = {
-            SimpleTopBar(source.name, onBack) {
-                TextButton(
-                    enabled = valid,
-                    onClick = {
-                        onSave(
-                            source.copy(
-                                name = name.trim(), url = clean!!, group = group.trim().ifBlank { "Vlastní" },
-                                rememberLogin = rememberLogin, blockAds = blockAds,
-                            ),
-                        )
-                    },
-                ) { Text("Uložit", color = Color.White) }
+            SimpleTopBar(source.name, ::leave) {
+                val enabled = valid && changed
+                TextButton(enabled = enabled, onClick = ::save) {
+                    Text("Uložit", color = Color.White.copy(alpha = if (enabled) 1f else 0.4f))
+                }
             }
         },
     ) { padding ->
@@ -328,17 +286,17 @@ fun DetailScreen(
             ListItem(
                 headlineContent = { Text("Pamatovat přihlášení") },
                 supportingContent = { Text("Přihlášení, jazyk a volby webu zůstanou uložené. Vypnuto = web se otevírá jako anonymní a data se smažou při dalším spuštění.") },
-                trailingContent = { Switch(checked = rememberLogin, onCheckedChange = { rememberLogin = it }) },
+                trailingContent = { Switch(checked = source.rememberLogin, onCheckedChange = { onUpdate(source.copy(rememberLogin = it)) }) },
             )
             ListItem(
                 headlineContent = { Text("Blokovat reklamy") },
                 supportingContent = { Text("Vypněte u webu s předplatným nebo když se něco nenačítá.") },
-                trailingContent = { Switch(checked = blockAds, onCheckedChange = { blockAds = it }) },
+                trailingContent = { Switch(checked = source.blockAds, onCheckedChange = { onUpdate(source.copy(blockAds = it)) }) },
             )
             ListItem(
                 modifier = Modifier.clickable { moving = true },
                 headlineContent = { Text("Složka: ${bar.folderOf(source.id)?.name ?: "žádná"}") },
-                supportingContent = { Text("Klepnutím změníte. Platí hned, bez uložení.") },
+                supportingContent = { Text("Klepnutím změníte.") },
                 trailingContent = { Icon(Icons.Filled.Folder, contentDescription = null) },
             )
             HorizontalDivider()
@@ -357,12 +315,31 @@ fun DetailScreen(
         }
     }
 
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text("Uložit změny?") },
+            text = { Text(if (valid) "Změnili jste údaje webu." else "Změny nejdou uložit, název nebo adresa nejsou v pořádku.") },
+            confirmButton = { TextButton(enabled = valid, onClick = { confirmLeave = false; save() }) { Text("Uložit") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmLeave = false }) { Text("Zrušit") }
+                    TextButton(onClick = { confirmLeave = false; onBack() }) { Text("Zahodit") }
+                }
+            },
+        )
+    }
+
     if (moving) MoveToFolderDialog(source, bar, onBarChange, onDismiss = { moving = false })
 
     if (confirmRemove) {
         RemoveSiteDialog(source, onDismiss = { confirmRemove = false }, onRemove = { confirmRemove = false; onRemove() })
     }
 }
+
+/** Řádek v okně nemá vlastní pozadí. */
+@Composable
+fun dialogItemColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
 /** Potvrzení odebrání webu. S [onHide] nabídne i pouhé skrytí z lišty, které přihlášení zachová. */
 @Composable
@@ -390,36 +367,37 @@ fun RemoveSiteDialog(source: Source, onDismiss: () -> Unit, onHide: (() -> Unit)
 
 @Composable
 fun RecommendedScreen(
-    existingIds: Set<String>,
+    isAdded: (Source) -> Boolean,
     onAdd: (Source) -> Unit,
-    onPreview: (String) -> Unit,
+    onPreview: (Source) -> Unit,
     onBack: () -> Unit,
 ) {
-    val available = Recommended.all.filter { it.id !in existingIds }
-    val groups = available.map { it.group }.distinct()
+    val groups = Recommended.all.map { it.group }.distinct()
     Scaffold(topBar = { SimpleTopBar("Doporučené weby", onBack) }) { padding ->
-        if (available.isEmpty()) {
-            Text("Všechny doporučené weby už máte.", Modifier.padding(padding).padding(16.dp))
-        } else {
-            LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-                groups.forEach { g ->
-                    item(key = "g_$g") { GroupHeader(g) }
-                    available.filter { it.group == g }.forEach { s ->
-                        item(key = s.id) {
-                            ListItem(
-                                headlineContent = { Text(s.name) },
-                                supportingContent = { Text(hostOf(s.url)) },
-                                trailingContent = {
-                                    Row {
-                                        TextButton(onClick = { onPreview(s.url) }) { Text("Náhled") }
-                                        TextButton(onClick = { onAdd(s) }) { Text("Přidat") }
-                                    }
-                                },
-                            )
-                        }
+        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            groups.forEach { g ->
+                item(key = "g_$g") { GroupHeader(g) }
+                Recommended.all.filter { it.group == g }.forEach { s ->
+                    item(key = s.id) {
+                        ListItem(
+                            headlineContent = { Text(s.name) },
+                            supportingContent = { Text(hostOf(s.url)) },
+                            trailingContent = {
+                                Row {
+                                    TextButton(onClick = { onPreview(s) }) { Text("Náhled") }
+                                    AddButton(isAdded(s)) { onAdd(s) }
+                                }
+                            },
+                        )
                     }
                 }
             }
         }
     }
+}
+
+/** Stejné tlačítko v doporučených, katalogu i náhledu. */
+@Composable
+fun AddButton(added: Boolean, onAdd: () -> Unit) {
+    TextButton(enabled = !added, onClick = onAdd) { Text(if (added) "Přidáno" else "Přidat") }
 }

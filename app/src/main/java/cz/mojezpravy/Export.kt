@@ -5,6 +5,7 @@ import android.content.Context
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.text.TextUtils
+import android.view.ContextThemeWrapper
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -117,7 +118,8 @@ td,th{border:1px solid #ccc;padding:.35em .5em;text-align:left;vertical-align:to
 /** Okno náhledu, ze kterého se i tiskne. Skripty v něm neběží a odkazy se neotevírají. */
 @SuppressLint("SetJavaScriptEnabled")
 fun createExportView(context: Context, source: Source, blockAds: Boolean, onReady: () -> Unit): WebView {
-    val wv = WebView(context)
+    // Světlý motiv i v tmavém režimu, tiskne se na bílý papír
+    val wv = WebView(ContextThemeWrapper(context, R.style.AppLight))
     Profiles.attach(wv, Profiles.forSource(source)) // musí být první; obrázky můžou vyžadovat přihlášení
     wv.settings.apply {
         javaScriptEnabled = false

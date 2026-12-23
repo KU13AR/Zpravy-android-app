@@ -35,7 +35,7 @@ private fun languageLabel(value: String) = when (value) {
 fun CatalogScreen(
     existingHosts: Set<String>,
     onAdd: (CatalogEntry, String) -> Unit,
-    onPreview: (String) -> Unit,
+    onPreview: (CatalogEntry, String) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -156,7 +156,7 @@ fun CatalogScreen(
                     )
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(results) { e ->
-                            val added = hostOf(e.website) in existingHosts
+                            val group = if (country == Catalog.NO_COUNTRY) "Vlastní" else countryName
                             ListItem(
                                 headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
@@ -168,10 +168,8 @@ fun CatalogScreen(
                                 },
                                 trailingContent = {
                                     Row {
-                                        TextButton(onClick = { onPreview(e.website) }) { Text("Náhled") }
-                                        TextButton(enabled = !added, onClick = { onAdd(e, if (country == Catalog.NO_COUNTRY) "Vlastní" else countryName) }) {
-                                            Text(if (added) "Přidáno" else "Přidat")
-                                        }
+                                        TextButton(onClick = { onPreview(e, group) }) { Text("Náhled") }
+                                        AddButton(hostOf(e.website) in existingHosts) { onAdd(e, group) }
                                     }
                                 },
                             )

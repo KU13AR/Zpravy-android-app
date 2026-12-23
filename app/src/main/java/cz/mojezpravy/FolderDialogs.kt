@@ -56,6 +56,7 @@ fun MoveToFolderDialog(site: Source, bar: List<BarItem>, onBarChange: (List<BarI
     @Composable
     fun Choice(icon: ImageVector, text: String, checked: Boolean = false, onClick: () -> Unit) {
         ListItem(
+            colors = dialogItemColors(),
             modifier = Modifier.clickable(onClick = onClick),
             leadingContent = { Icon(icon, contentDescription = null) },
             headlineContent = { Text(text) },

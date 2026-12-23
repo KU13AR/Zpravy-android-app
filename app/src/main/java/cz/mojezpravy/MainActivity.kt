@@ -5,21 +5,23 @@ package cz.mojezpravy
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
 
 // Barvy podle vzoru (tmavá lišta, červené záložky)
 val BarColor = Color(0xFF2B343B)
@@ -32,10 +34,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        val settings = AppSettings(this)
+        Appearance.apply(this, settings.darkMode)
         Profiles.cleanupTemporary(this) // dřív, než vznikne první WebView
         val store = SourceStore(this)
-        val settings = AppSettings(this)
         cache = WebViewCache(settings)
         Thread {
             AdBlocker.load(applicationContext)
@@ -60,7 +62,7 @@ object Routes {
     fun detail(id: String) = "detail:$id"
 
     fun parent(route: String) = when {
-        route.startsWith("detail:") || route == RECOMMENDED || route == CATALOG -> MANAGE
+        route == RECOMMENDED || route == CATALOG -> MANAGE
         else -> READER
     }
 }
@@ -68,7 +70,7 @@ object Routes {
 @Composable
 fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache: WebViewCache) {
     val context = LocalContext.current
-    MaterialTheme(colorScheme = lightColorScheme(primary = Accent)) {
+    AppTheme {
         var sources by remember { mutableStateOf(store.load()) }
         var route by rememberSaveable { mutableStateOf(Routes.READER) }
         var selectedId by rememberSaveable { mutableStateOf(settings.lastTab) }
@@ -76,6 +78,21 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
         var anonUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
         var exporting by remember { mutableStateOf<Source?>(null) }
+        /** Web z doporučených nebo katalogu otevřený v náhledu, ještě před přidáním. */
+        var preview by remember { mutableStateOf<Source?>(null) }
+        /** Odkud se otevřel detail webu, tam se z něj i vrací. */
+        var detailFrom by rememberSaveable { mutableStateOf(Routes.MANAGE) }
+        val manageList = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        val snackbar = remember { SnackbarHostState() }
+
+        /** Hláška dole s tlačítkem. Nová nahradí předchozí. */
+        fun notify(text: String, action: String, duration: SnackbarDuration = SnackbarDuration.Long, onAction: () -> Unit) {
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                if (snackbar.showSnackbar(text, action, duration = duration) == SnackbarResult.ActionPerformed) onAction()
+            }
+        }
 
         /** Uloží lištu srovnanou s weby a ve složce si zapamatuje právě otevřený web. */
         fun updateBar(changed: List<BarItem>) {
@@ -93,9 +110,35 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
 
         fun updateSource(s: Source) = updateSources(sources.map { if (it.id == s.id) s else it })
 
+        fun select(id: String) {
+            selectedId = id
+            settings.lastTab = id
+            updateBar(bar)
+        }
+
+        fun isAdded(s: Source) = sources.any { it.id == s.id || hostOf(it.url) == hostOf(s.url) }
+
         fun addSource(s: Source) {
             updateSources(sources + s)
-            Toast.makeText(context, "Přidáno: ${s.name}", Toast.LENGTH_SHORT).show()
+            notify("Přidáno: ${s.name}", "Otevřít") {
+                if (sources.any { it.id == s.id }) {
+                    preview = null
+                    route = Routes.READER
+                    select(s.id)
+                }
+            }
+        }
+
+        fun hideSource(s: Source) {
+            updateSource(s.copy(enabled = false))
+            notify("Web skryt: ${s.name}", "Vrátit") {
+                sources.firstOrNull { it.id == s.id }?.let { updateSource(it.copy(enabled = true)) }
+            }
+        }
+
+        fun openDetail(id: String) {
+            detailFrom = route
+            route = Routes.detail(id)
         }
 
         fun removeSource(s: Source) {
@@ -108,12 +151,25 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
             else Toast.makeText(context, "Anonymní režim vyžaduje novější Android System WebView", Toast.LENGTH_LONG).show()
         }
 
+        fun openPreview(s: Source) {
+            if (Profiles.supported) preview = s
+            else Toast.makeText(context, "Náhled vyžaduje novější Android System WebView", Toast.LENGTH_LONG).show()
+        }
+
         fun newSource(name: String, url: String, group: String) = Source(
             id = "custom_" + System.currentTimeMillis(),
             name = name, url = url, group = group,
             enabled = true, custom = true,
             rememberLogin = settings.rememberNewSites,
         )
+
+        LaunchedEffect(Unit) {
+            if (!settings.tabHintSeen) {
+                notify("Tip: podržením záložky otevřete její nabídku, podržením a tažením ji přesunete.", "Rozumím", SnackbarDuration.Indefinite) {
+                    settings.tabHintSeen = true
+                }
+            }
+        }
 
         if (route != Routes.READER) BackHandler { route = Routes.parent(route) }
 
@@ -124,7 +180,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                 bar = bar,
                 onBarChange = ::updateBar,
                 selectedId = selectedId,
-                onSelect = { selectedId = it; settings.lastTab = it; updateBar(bar) },
+                onSelect = ::select,
                 cache = cache,
                 menuScale = settings.menuScale,
                 onUpdateSource = ::updateSource,
@@ -138,15 +194,21 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                 },
                 onAnonymous = ::openAnonymous,
                 onExport = { exporting = it },
-                onNavigate = { route = it },
+                onHideSource = ::hideSource,
+                onEditSource = ::openDetail,
+                onNavigate = {
+                    if (it == Routes.MANAGE) manageList.requestScrollToItem(0)
+                    route = it
+                },
             )
 
             route == Routes.MANAGE -> ManageScreen(
                 sources = sources,
                 bar = bar,
                 onBarChange = ::updateBar,
-                onChange = ::updateSources,
-                onOpenDetail = { route = Routes.detail(it) },
+                listState = manageList,
+                onEnable = { s, on -> updateSource(s.copy(enabled = on)) },
+                onOpenDetail = ::openDetail,
                 onRecommended = { route = Routes.RECOMMENDED },
                 onCatalog = { route = Routes.CATALOG },
                 onAddManual = { name, url, group -> addSource(newSource(name, url, group)) },
@@ -156,43 +218,48 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
             route.startsWith("detail:") -> {
                 val s = sources.firstOrNull { it.id == route.removePrefix("detail:") }
                 if (s == null) {
-                    LaunchedEffect(route) { route = Routes.MANAGE }
+                    LaunchedEffect(route) { route = detailFrom }
                 } else {
                     DetailScreen(
                         source = s,
                         bar = bar,
                         onBarChange = ::updateBar,
-                        onSave = { updateSource(it); route = Routes.MANAGE },
+                        onUpdate = ::updateSource,
+                        onSave = { updateSource(it); route = detailFrom },
                         onForgetLogin = {
                             cache.forgetLogin(context, s)
                             Toast.makeText(context, "Přihlášení na ${s.name} smazáno", Toast.LENGTH_SHORT).show()
                         },
                         onRemove = {
+                            route = detailFrom
                             removeSource(s)
-                            route = Routes.MANAGE
                         },
-                        onBack = { route = Routes.MANAGE },
+                        onBack = { route = detailFrom },
                     )
                 }
             }
 
             route == Routes.RECOMMENDED -> RecommendedScreen(
-                existingIds = sources.map { it.id }.toSet(),
+                isAdded = ::isAdded,
                 onAdd = { addSource(it.copy(enabled = true, rememberLogin = settings.rememberNewSites)) },
-                onPreview = ::openAnonymous,
+                onPreview = { openPreview(it.copy(enabled = true, rememberLogin = settings.rememberNewSites)) },
                 onBack = { route = Routes.MANAGE },
             )
 
             route == Routes.CATALOG -> CatalogScreen(
                 existingHosts = sources.map { hostOf(it.url) }.toSet(),
                 onAdd = { e, group -> addSource(newSource(e.name, e.website, group)) },
-                onPreview = ::openAnonymous,
+                onPreview = { e, group -> openPreview(newSource(e.name, e.website, group)) },
                 onBack = { route = Routes.MANAGE },
             )
 
             route == Routes.SETTINGS -> SettingsScreen(
                 settings = settings,
                 onTextZoom = { cache.applyTextZoom(it) },
+                onDark = {
+                    Appearance.apply(context as MainActivity, it)
+                    cache.refreshAppearance()
+                },
                 onBack = { route = Routes.READER },
             )
         }
@@ -205,13 +272,34 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
         anonUrl?.let { url ->
             AnonymousOverlay(url = url, settings = settings, onClose = { anonUrl = null })
         }
+        preview?.let { s ->
+            key(s.id) {
+                AnonymousOverlay(url = s.url, settings = settings, onClose = { preview = null }, title = "Náhled", barColor = BarColor) {
+                    val added = isAdded(s)
+                    TextButton(enabled = !added, onClick = { addSource(s) }) {
+                        Text(if (added) "Přidáno" else "Přidat", color = Color.White.copy(alpha = if (added) 0.6f else 1f))
+                    }
+                }
+            }
+        }
+
+        // Ve správě webů je dole tlačítko, hláška je nad ním
+        val raise = if (route == Routes.MANAGE && preview == null) 80.dp else 0.dp
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = raise))
         }
     }
 }
 
-/** Anonymní okno: dočasný profil bez přihlášení a historie, po zavření se smaže. */
+/** Anonymní okno (i náhled webu před přidáním): dočasný profil bez přihlášení a historie, po zavření se smaže. */
 @Composable
-fun AnonymousOverlay(url: String, settings: AppSettings, onClose: () -> Unit) {
+fun AnonymousOverlay(
+    url: String,
+    settings: AppSettings,
+    onClose: () -> Unit,
+    title: String = "Anonymní režim",
+    barColor: Color = AnonColor,
+    extraActions: @Composable () -> Unit = {},
+) {
     val context = LocalContext.current
     val profile = remember { Profiles.newAnonymous() }
     val webView = remember {
@@ -237,17 +325,18 @@ fun AnonymousOverlay(url: String, settings: AppSettings, onClose: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Anonymní režim") },
+                title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Zavřít") }
                 },
                 actions = {
+                    extraActions()
                     IconButton(onClick = { shareUrl(context, webView.url ?: url, webView.title) }) {
                         Icon(Icons.Filled.Share, contentDescription = "Sdílet")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = AnonColor,
+                    containerColor = barColor,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White,
                     actionIconContentColor = Color.White,
