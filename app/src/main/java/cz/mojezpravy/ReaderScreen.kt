@@ -101,6 +101,17 @@ fun ReaderScreen(
                                             },
                                         )
                                         DropdownMenuItem(
+                                            text = { Text("Otevřít v prohlížeči") },
+                                            enabled = current != null,
+                                            onClick = {
+                                                menuOpen = false
+                                                current?.let { s ->
+                                                    val wv = cache.get(context, s)
+                                                    openInBrowser(context, wv.failure?.browserUrl ?: wv.url ?: s.url)
+                                                }
+                                            },
+                                        )
+                                        DropdownMenuItem(
                                             text = { Text("Přidat a upravit weby") },
                                             onClick = { menuOpen = false; onNavigate(Routes.MANAGE) },
                                         )

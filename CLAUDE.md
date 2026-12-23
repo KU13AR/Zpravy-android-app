@@ -10,7 +10,7 @@ Komunikuj se mnou česky. UI aplikace je česky.
 - Žádné další knihovny bez zeptání. Žádný backend, žádné API klíče.
 
 ## Stav
-Verze 0.7.1 (volitelné ztmavení webů bez vlastní tmavé verze) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
+Verze 0.7.2 (Otevřít v prohlížeči v nabídce ⋮) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
 
 Sestavení: `gradlew assembleDebug`, `JAVA_HOME` = `%USERPROFILE%\.jdks\jbr-21.0.13.1`.
 Java 25 z Android Studia s Gradle 8.11.1 nefunguje.
@@ -35,7 +35,8 @@ HLAVNÍ OBRAZOVKA
 │   ├─ podržet a táhnout → změna pořadí
 │   └─ klepnutí na složku → druhý řádek s jejími weby (dalším klepnutím se schová)
 ├─ Stránka webu: přejetí doleva/doprava → další/předchozí web
-└─ ⋮ Menu: Exportovat do PDF (náhled: Článek/Celá stránka, S obrázky/Bez) · Přidat a upravit weby · Nastavení
+└─ ⋮ Menu: Exportovat do PDF (náhled: Článek/Celá stránka, S obrázky/Bez) · Otevřít v prohlížeči (otevřený článek)
+     · Přidat a upravit weby · Nastavení
 
 PŘIDAT A UPRAVIT WEBY
 ├─ Nová složka
