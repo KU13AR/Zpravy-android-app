@@ -10,6 +10,7 @@ import org.json.JSONObject
  * @param rememberLogin pamatovat přihlášení a volby webu (jazyk…) v jeho vlastním profilu
  * @param blockAds blokovat reklamy na tomto webu (vypněte např. u webu s předplatným)
  * @param darken smí se web bez vlastní tmavé verze ztmavit (jen když je to zapnuté v nastavení)
+ * @param fontPercent velikost písma tohoto webu v procentech, násobí se s velikostí z nastavení (100 = beze změny)
  */
 data class Source(
     val id: String,
@@ -21,7 +22,12 @@ data class Source(
     val rememberLogin: Boolean = true,
     val blockAds: Boolean = true,
     val darken: Boolean = true,
+    val fontPercent: Int = 100,
 )
+
+/** Povolená velikost písma jednoho webu ([Source.fontPercent]) a krok tlačítek. */
+val FONT_RANGE = 50..200
+const val FONT_STEP = 10
 
 /**
  * Doporučené weby. U položek s enabled = true se objeví v "Moje weby" při prvním spuštění,
@@ -115,6 +121,7 @@ class SourceStore(context: Context) {
                     rememberLogin = o.optBoolean("rememberLogin", true),
                     blockAds = o.optBoolean("blockAds", true),
                     darken = o.optBoolean("darken", true),
+                    fontPercent = o.optInt("fontPercent", 100).coerceIn(FONT_RANGE),
                 )
             }
         } catch (e: Exception) {
@@ -135,6 +142,7 @@ class SourceStore(context: Context) {
                 put("rememberLogin", it.rememberLogin)
                 put("blockAds", it.blockAds)
                 put("darken", it.darken)
+                put("fontPercent", it.fontPercent)
             })
         }
         prefs.edit().putString("sources_v2", arr.toString()).apply()

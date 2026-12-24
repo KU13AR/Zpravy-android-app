@@ -10,10 +10,10 @@ Komunikuj se mnou česky. UI aplikace je česky.
 - Žádné další knihovny bez zeptání. Žádný backend, žádné API klíče.
 
 ## Stav
-Verze 0.7.2 (Otevřít v prohlížeči v nabídce ⋮) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
+Verze 0.7.3 (oprava blikání lišty, velikost písma pro jednotlivé weby) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
 
 Sestavení: `gradlew assembleDebug`, `JAVA_HOME` = `%USERPROFILE%\.jdks\jbr-21.0.13.1`.
-Java 25 z Android Studia s Gradle 8.11.1 nefunguje.
+Java 25 z Android Studia s Gradle 8.11.1 nefungovala.
 
 ## Vzhled (podle vzoru)
 - Tmavá horní lišta `BarColor` s názvem „Zprávy“, vpravo ikony: Sdílet · Obnovit · Maska (anonymní režim) · ⋮
@@ -30,7 +30,7 @@ HLAVNÍ OBRAZOVKA
 ├─ Horní lišta: Název · Sdílet · Obnovit · Maska · ⋮
 ├─ Záložky zapnutých webů
 │   ├─ klepnutí na aktivní záložku → úvodní stránka webu
-│   ├─ podržet a pustit → Pamatovat přihlášení, Blokovat reklamy, Zapomenout přihlášení,
+│   ├─ podržet a pustit → Pamatovat přihlášení, Blokovat reklamy, Velikost písma… (jen pro tento web), Zapomenout přihlášení,
 │   │    Přesunout do složky, Skrýt z lišty (hláška s Vrátit), Upravit web… (detail), Odebrat web… s potvrzením (u složky: Přejmenovat, Smazat složku)
 │   ├─ podržet a táhnout → změna pořadí
 │   └─ klepnutí na složku → druhý řádek s jejími weby (dalším klepnutím se schová)

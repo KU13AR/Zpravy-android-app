@@ -167,6 +167,7 @@ class WebViewCache(private val settings: AppSettings) {
     private val signatures = HashMap<String, String>()
     private val profileOf = HashMap<String, String>()
     private val darken = HashMap<String, Boolean>()
+    private val fontPercent = HashMap<String, Int>()
 
     /** Průběh načítání stránky (0–100) podle id webu, pro ukazatel pod záložkami. */
     val progress = mutableStateMapOf<String, Int>()
@@ -176,6 +177,7 @@ class WebViewCache(private val settings: AppSettings) {
     fun get(context: Context, s: Source): SiteWebView {
         val sig = signature(s)
         darken[s.id] = s.darken
+        if (fontPercent.put(s.id, s.fontPercent) != s.fontPercent) views[s.id]?.settings?.textZoom = zoomFor(s.id)
         views[s.id]?.allowDarkening(settings.darkenSites && s.darken)
         views[s.id]?.let { if (signatures[s.id] == sig) return it else destroy(s.id) }
         val profile = Profiles.forSource(s)
@@ -184,7 +186,7 @@ class WebViewCache(private val settings: AppSettings) {
             context = context,
             profileName = profile,
             blockAds = { blockThisSite && settings.adBlock },
-            textZoom = settings.textZoom,
+            textZoom = zoomFor(s.id),
             acceptThirdPartyCookies = !blockThisSite,
             onProgress = { progress[s.id] = it },
         )
@@ -214,8 +216,12 @@ class WebViewCache(private val settings: AppSettings) {
         (views.keys - ids).toList().forEach { destroy(it) }
     }
 
-    fun applyTextZoom(zoom: Int) {
-        views.values.forEach { it.settings.textZoom = zoom }
+    /** Velikost písma z nastavení upravená pro daný web. */
+    private fun zoomFor(id: String) = settings.textZoom * (fontPercent[id] ?: 100) / 100
+
+    /** Použije novou velikost písma z nastavení na otevřené stránky. */
+    fun applyTextZoom() {
+        views.forEach { (id, wv) -> wv.settings.textZoom = zoomFor(id) }
     }
 
     /** Otevřené stránky si po změně motivu znovu zjistí, jestli mají být tmavé. */

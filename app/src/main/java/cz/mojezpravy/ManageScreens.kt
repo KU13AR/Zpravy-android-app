@@ -244,6 +244,7 @@ fun DetailScreen(
     var url by remember(source.id) { mutableStateOf(source.url) }
     var group by remember(source.id) { mutableStateOf(source.group) }
     var moving by remember { mutableStateOf(false) }
+    var resizing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     // Obsluha tlačítek se pamatuje mezi překresleními, proto čte všechno až při použití
     val current by rememberUpdatedState(source)
@@ -303,6 +304,11 @@ fun DetailScreen(
                 )
             }
             ListItem(
+                modifier = Modifier.clickable { resizing = true },
+                headlineContent = { Text("Velikost písma: ${source.fontPercent} %") },
+                supportingContent = { Text("Jen pro tento web, 100 % je stejně jako v nastavení. Klepnutím změníte.") },
+            )
+            ListItem(
                 modifier = Modifier.clickable { moving = true },
                 headlineContent = { Text("Složka: ${bar.folderOf(source.id)?.name ?: "žádná"}") },
                 supportingContent = { Text("Klepnutím změníte.") },
@@ -338,6 +344,8 @@ fun DetailScreen(
             },
         )
     }
+
+    if (resizing) FontSizeDialog(source, onUpdate, onDismiss = { resizing = false })
 
     if (moving) MoveToFolderDialog(source, bar, onBarChange, onDismiss = { moving = false })
 

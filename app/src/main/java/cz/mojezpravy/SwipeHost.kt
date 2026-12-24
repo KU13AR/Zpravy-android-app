@@ -51,8 +51,15 @@ class SwipeHost(
     private var dragStartX = 0f
     private var offset = 0f
     private var velocity: VelocityTracker? = null
-    /** Místo, odkud se měří svislý pohyb. Posouvá se s prstem, aby zabrala i změna směru během tahu. */
+    /**
+     * Místo, odkud se měří svislý pohyb. Posouvá se s prstem, aby zabrala i změna směru během tahu.
+     * Vždy vůči displeji (rawY): stránka se při schování lišty sama posune a vůči ní by to vypadalo
+     * jako tah opačným směrem, takže by lišta blikala.
+     */
     private var readY = 0f
+    private var readDownY = 0f
+    private var lastRead: Boolean? = null
+    private var lastReadChange = 0L
     private var flingDx = 0f
     private var upTime = 0L
     private var side: View? = null
@@ -109,7 +116,8 @@ class SwipeHost(
                 gestureId++
                 downX = ev.x
                 downY = ev.y
-                readY = ev.y
+                readY = ev.rawY
+                readDownY = ev.rawY
                 gesture = if (isSystemEdge(ev.x)) Gesture.REJECTED else Gesture.WATCHING
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain()
@@ -201,12 +209,20 @@ class SwipeHost(
 
     /** Svislé posouvání stránky schovává a vysouvá horní lištu. */
     private fun watchReading(ev: MotionEvent) {
-        if (ev.pointerCount > 1 || abs(ev.y - downY) < abs(ev.x - downX)) return
-        val dy = ev.y - readY
+        if (ev.pointerCount > 1 || abs(ev.rawY - readDownY) < abs(ev.x - downX)) return
+        val dy = ev.rawY - readY
         if (abs(dy) < READ_DISTANCE * density) return
-        readY = ev.y
+        val down = dy < 0
+        // Než se lišta po změně usadí, směr se znovu nemění
+        if (down != lastRead && ev.eventTime - lastReadChange < READ_PAUSE_MS) return
+        readY = ev.rawY
         // Krátkou stránku není kam posouvat, tam lišta zůstane
-        if (dy > 0) onRead(false) else if (page?.web?.canScrollVertically(1) == true) onRead(true)
+        if (down && page?.web?.canScrollVertically(1) != true) return
+        if (down != lastRead) {
+            lastRead = down
+            lastReadChange = ev.eventTime
+        }
+        onRead(down)
     }
 
     /** Pruh u kraje displeje, kde systém čeká gesto Zpět. */
@@ -285,6 +301,7 @@ class SwipeHost(
         const val FAR = 0.35f // podíl šířky, od kterého se přepne i bez švihnutí
         const val MIN_FLING = 24 // dp
         const val READ_DISTANCE = 24 // dp
+        const val READ_PAUSE_MS = 250
         const val MAX_ANSWER_MS = 700
     }
 

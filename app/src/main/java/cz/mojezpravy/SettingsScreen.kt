@@ -22,7 +22,7 @@ import java.util.Date
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Boolean) -> Unit, onDarkenSites: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(settings: AppSettings, onTextZoom: () -> Unit, onDark: (Boolean) -> Unit, onDarkenSites: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
@@ -131,7 +131,7 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: (Int) -> Unit, onDark: (Bo
                         onValueChangeFinished = {
                             val z = zoom.roundToInt()
                             settings.textZoom = z
-                            onTextZoom(z)
+                            onTextZoom()
                         },
                         valueRange = 80f..150f,
                         steps = 6,

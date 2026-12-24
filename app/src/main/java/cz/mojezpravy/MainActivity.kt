@@ -257,7 +257,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
 
             route == Routes.SETTINGS -> SettingsScreen(
                 settings = settings,
-                onTextZoom = { cache.applyTextZoom(it) },
+                onTextZoom = { cache.applyTextZoom() },
                 onDarkenSites = { cache.refreshAppearance() },
                 onDark = {
                     Appearance.apply(context as MainActivity, it)

@@ -220,13 +220,14 @@ private fun SourceTabs(
     val openFolder = bar.folderOf(current.id)
     var moving by remember { mutableStateOf<Source?>(null) }
     var removing by remember { mutableStateOf<Source?>(null) }
+    var resizing by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<FolderItem?>(null) }
     var deleting by remember { mutableStateOf<FolderItem?>(null) }
 
     fun siteOf(key: String) = sites[key.removePrefix("s:")]
     val siteMenu: @Composable (String, () -> Unit) -> Unit = { key, onClose ->
         siteOf(key)?.let {
-            SiteMenu(it, menuScale, canDarken, onClose, onMove = { moving = it }, onUpdateSource, onForgetLogin, onHideSource, onEdit = { onEditSource(it.id) }, onRemove = { removing = it })
+            SiteMenu(it, menuScale, canDarken, onClose, onMove = { moving = it }, onFont = { resizing = it.id }, onUpdateSource, onForgetLogin, onHideSource, onEdit = { onEditSource(it.id) }, onRemove = { removing = it })
         }
     }
 
@@ -266,6 +267,7 @@ private fun SourceTabs(
         }
     }
 
+    resizing?.let { sites[it] }?.let { FontSizeDialog(it, onUpdateSource, onDismiss = { resizing = null }) }
     moving?.let { MoveToFolderDialog(it, bar, onBarChange, onDismiss = { moving = null }) }
     removing?.let { s ->
         RemoveSiteDialog(
@@ -296,6 +298,7 @@ private fun SiteMenu(
     canDarken: Boolean,
     onClose: () -> Unit,
     onMove: () -> Unit,
+    onFont: () -> Unit,
     onUpdateSource: (Source) -> Unit,
     onForgetLogin: (Source) -> Unit,
     onHide: (Source) -> Unit,
@@ -322,6 +325,11 @@ private fun SiteMenu(
                     onClick = { onClose(); onUpdateSource(s.copy(darken = !s.darken)) },
                 )
             }
+            DropdownMenuItem(
+                text = { Text("Velikost písma…") },
+                trailingIcon = { if (s.fontPercent != 100) Text("${s.fontPercent} %") },
+                onClick = { onClose(); onFont() },
+            )
             DropdownMenuItem(
                 text = { Text("Zapomenout přihlášení") },
                 onClick = { onClose(); onForgetLogin(s) },
