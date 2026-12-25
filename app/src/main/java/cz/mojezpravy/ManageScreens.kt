@@ -13,12 +13,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SimpleTopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
@@ -64,9 +67,12 @@ fun ManageScreen(
     listState: LazyListState,
     onEnable: (Source, Boolean) -> Unit,
     onOpenDetail: (String) -> Unit,
-    onRecommended: () -> Unit,
+    onCzech: () -> Unit,
     onCatalog: () -> Unit,
     onAddManual: (name: String, url: String, group: String) -> Unit,
+    onPreviewManual: (name: String, url: String, group: String) -> Unit,
+    /** Nad obrazovkou je náhled webu, okno ručního zadání se zatím schová. */
+    previewing: Boolean,
     onBack: () -> Unit,
 ) {
     var showChoice by remember { mutableStateOf(false) }
@@ -146,16 +152,16 @@ fun ManageScreen(
                 Column {
                     ListItem(
                         colors = dialogItemColors(),
-                        modifier = Modifier.clickable { showChoice = false; onRecommended() },
-                        leadingContent = { Icon(Icons.Filled.Star, contentDescription = null) },
-                        headlineContent = { Text("Doporučené") },
-                        supportingContent = { Text("Ověřené české a světové weby") },
+                        modifier = Modifier.clickable { showChoice = false; onCzech() },
+                        leadingContent = { Icon(Icons.AutoMirrored.Filled.Article, contentDescription = null) },
+                        headlineContent = { Text("České weby") },
+                        supportingContent = { Text("Stovky webů podle kategorií, s popisem") },
                     )
                     ListItem(
                         colors = dialogItemColors(),
                         modifier = Modifier.clickable { showChoice = false; onCatalog() },
                         leadingContent = { Icon(Icons.Filled.Language, contentDescription = null) },
-                        headlineContent = { Text("Katalog") },
+                        headlineContent = { Text("Weby ze světa") },
                         supportingContent = { Text("Tisíce médií z Wikidat, filtr podle země a jazyka") },
                     )
                     ListItem(
@@ -163,7 +169,7 @@ fun ManageScreen(
                         modifier = Modifier.clickable { showChoice = false; showManual = true },
                         leadingContent = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         headlineContent = { Text("Zadat ručně") },
-                        supportingContent = { Text("Název a adresa webu") },
+                        supportingContent = { Text("Stačí adresa webu") },
                     )
                 }
             },
@@ -173,11 +179,20 @@ fun ManageScreen(
     }
 
     if (showManual) {
-        ManualAddDialog(
-            groups = groups,
-            onDismiss = { showManual = false },
-            onAdd = { n, u, g -> onAddManual(n, u, g); showManual = false },
-        )
+        val form = remember { ManualForm() }
+        // Přidáno přímo z náhledu
+        val count = remember { sources.size }
+        LaunchedEffect(sources.size) { if (sources.size > count) showManual = false }
+        if (!previewing) {
+            ManualAddDialog(
+                form = form,
+                sources = sources,
+                groups = groups,
+                onDismiss = { showManual = false },
+                onAdd = { n, u, g -> onAddManual(n, u, g); showManual = false },
+                onPreview = onPreviewManual,
+            )
+        }
     }
 }
 
@@ -189,36 +204,75 @@ fun normalizeUrl(input: String): String? {
     return if (Patterns.WEB_URL.matcher(u).matches()) u else null
 }
 
+/** Rozepsané údaje ručního zadání, přežijí otevření náhledu. */
+class ManualForm {
+    var url by mutableStateOf("")
+    var name by mutableStateOf("")
+    var group by mutableStateOf("Vlastní")
+}
+
 @Composable
-fun ManualAddDialog(groups: List<String>, onDismiss: () -> Unit, onAdd: (String, String, String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf("Vlastní") }
-    val clean = normalizeUrl(url)
+fun ManualAddDialog(
+    form: ManualForm,
+    sources: List<Source>,
+    groups: List<String>,
+    onDismiss: () -> Unit,
+    onAdd: (name: String, url: String, group: String) -> Unit,
+    onPreview: (name: String, url: String, group: String) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var searching by remember { mutableStateOf(false) }
+    val address = normalizeUrl(form.url)
+    val existing = address?.let { url -> sources.firstOrNull { samePage(it.url, url) } }
+
+    /** Prázdný název se zjistí na webu. */
+    fun finish(action: (String, String, String) -> Unit) {
+        val url = address ?: return
+        scope.launch {
+            searching = true
+            val name = form.name.trim().ifEmpty { withContext(Dispatchers.IO) { findSiteName(url) } }
+            searching = false
+            action(name, url, form.group.trim().ifBlank { "Vlastní" })
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Zadat web ručně") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Název") }, singleLine = true)
                 OutlinedTextField(
-                    url, { url = it },
+                    form.url, { form.url = it },
                     label = { Text("Adresa, např. denikn.cz") },
                     singleLine = true,
+                    enabled = !searching,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
-                OutlinedTextField(group, { group = it }, label = { Text("Kategorie") }, singleLine = true)
+                if (existing != null) {
+                    Text("Tento web už v seznamu máte: ${existing.name}", style = MaterialTheme.typography.bodySmall, color = Accent)
+                }
+                OutlinedTextField(
+                    form.name, { form.name = it },
+                    label = { Text("Název (nepovinný)") },
+                    singleLine = true,
+                    enabled = !searching,
+                )
+                OutlinedTextField(form.group, { form.group = it }, label = { Text("Kategorie") }, singleLine = true, enabled = !searching)
                 if (groups.isNotEmpty()) {
                     Text("Kategorie: " + groups.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                }
+                if (searching) {
+                    Text("Zjišťuji název webu…", style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                 }
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && clean != null,
-                onClick = { onAdd(name.trim(), clean!!, group.trim().ifBlank { "Vlastní" }) },
-            ) { Text("Přidat") }
+            val enabled = address != null && !searching
+            Row {
+                TextButton(enabled = enabled, onClick = { finish(onPreview) }) { Text("Náhled") }
+                TextButton(enabled = enabled && existing == null, onClick = { finish(onAdd) }) { Text("Přidat") }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Zrušit") } },
     )
@@ -380,40 +434,7 @@ fun RemoveSiteDialog(source: Source, onDismiss: () -> Unit, onHide: (() -> Unit)
     )
 }
 
-// ---------------------------------------------------------------- Doporučené
-
-@Composable
-fun RecommendedScreen(
-    isAdded: (Source) -> Boolean,
-    onAdd: (Source) -> Unit,
-    onPreview: (Source) -> Unit,
-    onBack: () -> Unit,
-) {
-    val groups = Recommended.all.map { it.group }.distinct()
-    Scaffold(topBar = { SimpleTopBar("Doporučené weby", onBack) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize()) {
-            groups.forEach { g ->
-                item(key = "g_$g") { GroupHeader(g) }
-                Recommended.all.filter { it.group == g }.forEach { s ->
-                    item(key = s.id) {
-                        ListItem(
-                            headlineContent = { Text(s.name) },
-                            supportingContent = { Text(hostOf(s.url)) },
-                            trailingContent = {
-                                Row {
-                                    TextButton(onClick = { onPreview(s) }) { Text("Náhled") }
-                                    AddButton(isAdded(s)) { onAdd(s) }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Stejné tlačítko v doporučených, katalogu i náhledu. */
+/** Stejné tlačítko v katalozích i náhledu. */
 @Composable
 fun AddButton(added: Boolean, onAdd: () -> Unit) {
     TextButton(enabled = !added, onClick = onAdd) { Text(if (added) "Přidáno" else "Přidat") }

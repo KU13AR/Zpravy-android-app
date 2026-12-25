@@ -56,13 +56,13 @@ class MainActivity : ComponentActivity() {
 object Routes {
     const val READER = "reader"
     const val MANAGE = "manage"
-    const val RECOMMENDED = "recommended"
+    const val CZECH = "czech"
     const val CATALOG = "catalog"
     const val SETTINGS = "settings"
     fun detail(id: String) = "detail:$id"
 
     fun parent(route: String) = when {
-        route == RECOMMENDED || route == CATALOG -> MANAGE
+        route == CZECH || route == CATALOG -> MANAGE
         else -> READER
     }
 }
@@ -73,12 +73,17 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
     AppTheme {
         var sources by remember { mutableStateOf(store.load()) }
         var route by rememberSaveable { mutableStateOf(Routes.READER) }
-        var selectedId by rememberSaveable { mutableStateOf(settings.lastTab) }
         var bar by remember { mutableStateOf(barStore.load(sources)) }
+        // Počáteční hodnota platí jen pro nové spuštění, po návratu z pozadí zůstane otevřený web
+        var selectedId by rememberSaveable {
+            val first = if (settings.startWithFirst) bar.firstSite(sources.filter { it.enabled }.map { it.id }.toSet()) else null
+            if (first != null) settings.lastTab = first
+            mutableStateOf(first ?: settings.lastTab)
+        }
         var anonUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
         var exporting by remember { mutableStateOf<Source?>(null) }
-        /** Web z doporučených nebo katalogu otevřený v náhledu, ještě před přidáním. */
+        /** Web z katalogu otevřený v náhledu, ještě před přidáním. */
         var preview by remember { mutableStateOf<Source?>(null) }
         /** Odkud se otevřel detail webu, tam se z něj i vrací. */
         var detailFrom by rememberSaveable { mutableStateOf(Routes.MANAGE) }
@@ -116,7 +121,7 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
             updateBar(bar)
         }
 
-        fun isAdded(s: Source) = sources.any { it.id == s.id || hostOf(it.url) == hostOf(s.url) }
+        fun isAdded(s: Source) = sources.any { it.id == s.id || siteHost(it.url) == siteHost(s.url) }
 
         fun addSource(s: Source) {
             updateSources(sources + s)
@@ -210,11 +215,16 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                 listState = manageList,
                 onEnable = { s, on -> updateSource(s.copy(enabled = on)) },
                 onOpenDetail = ::openDetail,
-                onRecommended = { route = Routes.RECOMMENDED },
+                onCzech = { route = Routes.CZECH },
                 onCatalog = { route = Routes.CATALOG },
                 onAddManual = { name, url, group -> addSource(newSource(name, url, group)) },
+                onPreviewManual = { name, url, group -> openPreview(newSource(name, url, group)) },
+                previewing = preview != null,
                 onBack = { route = Routes.READER },
             )
+
+            // Obrazovka z předchozí verze, která už neexistuje
+            route == "recommended" -> LaunchedEffect(Unit) { route = Routes.MANAGE }
 
             route.startsWith("detail:") -> {
                 val s = sources.firstOrNull { it.id == route.removePrefix("detail:") }
@@ -241,15 +251,15 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
                 }
             }
 
-            route == Routes.RECOMMENDED -> RecommendedScreen(
-                isAdded = ::isAdded,
-                onAdd = { addSource(it.copy(enabled = true, rememberLogin = settings.rememberNewSites)) },
-                onPreview = { openPreview(it.copy(enabled = true, rememberLogin = settings.rememberNewSites)) },
+            route == Routes.CZECH -> CzechMediaScreen(
+                existingHosts = sources.map { siteHost(it.url) }.toSet(),
+                onAdd = { addSource(newSource(it.name, it.url, CzechMedia.groupOf(it.category))) },
+                onPreview = { openPreview(newSource(it.name, it.url, CzechMedia.groupOf(it.category))) },
                 onBack = { route = Routes.MANAGE },
             )
 
             route == Routes.CATALOG -> CatalogScreen(
-                existingHosts = sources.map { hostOf(it.url) }.toSet(),
+                existingHosts = sources.map { siteHost(it.url) }.toSet(),
                 onAdd = { e, group -> addSource(newSource(e.name, e.website, group)) },
                 onPreview = { e, group -> openPreview(newSource(e.name, e.website, group)) },
                 onBack = { route = Routes.MANAGE },
@@ -278,7 +288,8 @@ fun NewsApp(store: SourceStore, barStore: BarStore, settings: AppSettings, cache
         preview?.let { s ->
             key(s.id) {
                 AnonymousOverlay(url = s.url, settings = settings, onClose = { preview = null }, title = "Náhled", barColor = BarColor) {
-                    val added = isAdded(s)
+                    // Ručně jde přidat i jinou část webu, který už v seznamu je
+                    val added = if (route == Routes.MANAGE) sources.any { it.id == s.id || samePage(it.url, s.url) } else isAdded(s)
                     TextButton(enabled = !added, onClick = { addSource(s) }) {
                         Text(if (added) "Přidáno" else "Přidat", color = Color.White.copy(alpha = if (added) 0.6f else 1f))
                     }

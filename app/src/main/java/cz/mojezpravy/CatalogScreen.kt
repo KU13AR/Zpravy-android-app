@@ -7,18 +7,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.Collator
 
 // Hodnoty výběru jazyka, které nejsou názvem jazyka
@@ -38,42 +35,12 @@ fun CatalogScreen(
     onPreview: (CatalogEntry, String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf<List<CatalogEntry>?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var country by remember { mutableStateOf("CZ") }
+    val data = rememberDataset(Catalog)
+    var country by remember { mutableStateOf(Catalog.ALL_COUNTRIES) }
     var language by remember { mutableStateOf(ALL_LANGUAGES) }
     var query by remember { mutableStateOf("") }
 
-    fun reload(forceDownload: Boolean) {
-        scope.launch {
-            loading = true
-            error = null
-            try {
-                entries = withContext(Dispatchers.IO) {
-                    if (forceDownload || !Catalog.hasCache(context)) Catalog.download(context)
-                    Catalog.load(context)
-                }
-                // Starší katalog se zatím ukáže a na pozadí se stáhne nový
-                if (!forceDownload && Catalog.isOld(context)) {
-                    val fresh = withContext(Dispatchers.IO) {
-                        runCatching { Catalog.download(context); Catalog.load(context) }.getOrNull()
-                    }
-                    if (fresh != null) entries = fresh
-                }
-            } catch (e: Exception) {
-                error = "Katalog se nepodařilo načíst: ${e.message}"
-            } finally {
-                loading = false
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) { reload(forceDownload = false) }
-
-    val all = entries.orEmpty()
+    val all = data.entries.orEmpty()
     val countries = remember(all) { Catalog.countries(all) }
     val inCountry = remember(all, country) { Catalog.inCountry(all, country) }
     val languages = remember(inCountry) {
@@ -101,8 +68,8 @@ fun CatalogScreen(
 
     Scaffold(
         topBar = {
-            SimpleTopBar("Katalog webů", onBack) {
-                IconButton(onClick = { reload(forceDownload = true) }, enabled = !loading) {
+            SimpleTopBar("Weby ze světa", onBack) {
+                IconButton(onClick = { data.reload(forceDownload = true) }, enabled = !data.loading) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Aktualizovat katalog")
                 }
             }
@@ -110,25 +77,13 @@ fun CatalogScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
-                loading && entries == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = Accent)
-                        Spacer(Modifier.height(12.dp))
-                        Text("Stahuji katalog z Wikidat…")
-                    }
-                }
-
-                error != null && entries == null -> Column(Modifier.padding(16.dp)) {
-                    Text(error!!)
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { reload(forceDownload = true) }) { Text("Zkusit znovu") }
-                }
+                data.entries == null -> DatasetPlaceholder(data, "Stahuji katalog z Wikidat…")
 
                 else -> {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterDropdown(
                             label = "$countryName (${inCountry.size})",
-                            options = countries.map { it.code to "${it.name} (${it.count})" },
+                            options = listOf(Catalog.ALL_COUNTRIES to Catalog.countryName(Catalog.ALL_COUNTRIES)) + countries.map { it.code to "${it.name} (${it.count})" },
                             onSelect = { country = it; language = ALL_LANGUAGES },
                             modifier = Modifier.weight(1f),
                             searchLabel = "Hledat zemi",
@@ -148,7 +103,7 @@ fun CatalogScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = Accent)
+                    DatasetStatus(data)
                     Text(
                         "Zdroj: Wikidata přes datahub.io (CC0). Seřazeno podle známosti média. Před přidáním si web zkontrolujte v náhledu.",
                         style = MaterialTheme.typography.bodySmall,
@@ -156,7 +111,8 @@ fun CatalogScreen(
                     )
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(results) { e ->
-                            val group = if (country == Catalog.NO_COUNTRY) "Vlastní" else countryName
+                            val code = if (country == Catalog.ALL_COUNTRIES) e.countryCodes.firstOrNull() else country
+                            val group = if (code.isNullOrEmpty()) "Vlastní" else Catalog.countryName(code)
                             ListItem(
                                 headlineContent = { Text(e.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 supportingContent = {
@@ -169,7 +125,7 @@ fun CatalogScreen(
                                 trailingContent = {
                                     Row {
                                         TextButton(onClick = { onPreview(e, group) }) { Text("Náhled") }
-                                        AddButton(hostOf(e.website) in existingHosts) { onAdd(e, group) }
+                                        AddButton(siteHost(e.website) in existingHosts) { onAdd(e, group) }
                                     }
                                 },
                             )
@@ -181,8 +137,43 @@ fun CatalogScreen(
     }
 }
 
+/** Nad seznamem: průběh aktualizace, nebo že se nepovedla a platí dříve stažený seznam. */
 @Composable
-private fun FilterDropdown(
+fun DatasetStatus(data: DatasetState<*>) {
+    if (data.loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = Accent)
+    if (data.error != null) {
+        Text(
+            "Aktualizace se nepovedla, zobrazuje se dříve stažený seznam.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Accent,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+    }
+}
+
+/** Místo seznamu, dokud se nestáhne: průběh, nebo chyba s novým pokusem. */
+@Composable
+fun DatasetPlaceholder(data: DatasetState<*>, loadingText: String) {
+    val error = data.error
+    if (error == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Accent)
+                Spacer(Modifier.height(12.dp))
+                Text(loadingText)
+            }
+        }
+    } else {
+        Column(Modifier.padding(16.dp)) {
+            Text(error)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { data.reload(forceDownload = true) }) { Text("Zkusit znovu") }
+        }
+    }
+}
+
+@Composable
+fun FilterDropdown(
     label: String,
     options: List<Pair<String, String>>,
     onSelect: (String) -> Unit,
@@ -193,7 +184,8 @@ private fun FilterDropdown(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
         if (open && searchLabel != null) {
             SearchDialog(searchLabel, options, onSelect = { open = false; onSelect(it) }, onDismiss = { open = false })

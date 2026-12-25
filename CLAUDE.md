@@ -10,7 +10,7 @@ Komunikuj se mnou česky. UI aplikace je česky.
 - Žádné další knihovny bez zeptání. Žádný backend, žádné API klíče.
 
 ## Stav
-Verze 0.7.3 (oprava blikání lišty, velikost písma pro jednotlivé weby) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
+Verze 0.8.2 (České weby se všemi kategoriemi, bez samostatných Doporučených) jde sestavit. Před změnami chování nebo vzhledu se zeptej.
 
 Sestavení: `gradlew assembleDebug`, `JAVA_HOME` = `%USERPROFILE%\.jdks\jbr-21.0.13.1`.
 Java 25 z Android Studia s Gradle 8.11.1 nefungovala.
@@ -42,14 +42,14 @@ PŘIDAT A UPRAVIT WEBY
 ├─ Nová složka
 ├─ Weby a složky ve stejném pořadí jako v liště (zaškrtnutí = v záložkách, tažení za ≡ = pořadí i složka,
 │    klepnutí → detail, u složky přejmenovat a smazat)
-└─ + Přidat web → Doporučené | Katalog (Wikidata/Datahub) | Zadat ručně
+└─ + Přidat web → České weby (Mapa médií NFNŽ) | Weby ze světa (Wikidata/Datahub) | Zadat ručně (stačí adresa)
      Náhled (s tlačítkem Přidat), po přidání hláška s Otevřít
 
 DETAIL WEBU: název, úvodní stránka (i jazyková verze), kategorie, složka,
   Pamatovat přihlášení, Blokovat reklamy, Zapomenout přihlášení, Odebrat web
   (přepínače a složka platí hned, texty se ukládají; Zpět se na neuložené zeptá a vrací tam, odkud se přišlo)
 
-NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), výchozí „pamatovat přihlášení“
+NASTAVENÍ: po spuštění otevřít (poslední web / první záložku), blokování reklam + aktualizace seznamu (ruční i automatická), výchozí „pamatovat přihlášení“
   pro nové weby, stav podpory profilů, tmavý režim, ztmavit i ostatní weby, velikost písma na webech, velikost hlavního menu, aktualizace katalogu, o aplikaci
 ```
 
@@ -66,6 +66,10 @@ NASTAVENÍ: blokování reklam + aktualizace seznamu (ruční i automatická), v
   Seznam se obnovuje při startu, když je starší než 7 dní, jen přes neměřené připojení (ETag, aspoň
   10 000 domén, po chybě další pokus za den). Bez WorkManageru.
   Web s vypnutým blokováním má povolené cookies třetích stran (kvůli předplatnému).
+- **Výchozí weby** (`DefaultSites` v `Model.kt`): 8 českých webů po první instalaci. Kdo aktualizuje a seznam nemá
+  uložený, dostane původních 11 (`beforeUpdate`). Samostatná volba Doporučené byla zrušena, vše je v Českých webech.
+- **České weby** (`CzechMedia.kt`): JSON z https://github.com/nfnz/mapamedii (ODC-BY, vždy uvést zdroj).
+  Hodnocení A–C se záměrně neukazuje, netýká se důvěryhodnosti. Stahování obou seznamů řeší `Dataset.kt`.
 - **Katalog** (`Catalog.kt`): CSV z https://datahub.io/core/news-outlets (Wikidata, CC0,
   aktualizace měsíčně). Sloupce se hledají podle názvu v hlavičce. Zaniklá média se vyřazují.
   Náhled webu z katalogu se otevírá v anonymním okně. Názvy zemí a jazyků se odvozují z `Locale`,

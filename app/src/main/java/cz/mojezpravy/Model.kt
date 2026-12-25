@@ -29,13 +29,9 @@ data class Source(
 val FONT_RANGE = 50..200
 const val FONT_STEP = 10
 
-/**
- * Doporučené weby. U položek s enabled = true se objeví v "Moje weby" při prvním spuštění,
- * ostatní jsou k přidání v Přidat web → Doporučené.
- */
-object Recommended {
+/** Weby, které jsou v "Moje weby" po první instalaci. */
+object DefaultSites {
     val all = listOf(
-        // Česko
         Source("ct24", "ČT24", "https://ct24.ceskatelevize.cz/", "Česko"),
         Source("irozhlas", "iRozhlas", "https://www.irozhlas.cz/", "Česko"),
         Source("seznamzpravy", "Seznam Zprávy", "https://www.seznamzpravy.cz/", "Česko"),
@@ -44,48 +40,13 @@ object Recommended {
         Source("aktualne", "Aktuálně", "https://zpravy.aktualne.cz/", "Česko"),
         Source("denikn", "Deník N", "https://denikn.cz/", "Česko"),
         Source("denik", "Deník", "https://www.denik.cz/", "Česko"),
-        Source("ihned", "iHNed", "https://ihned.cz/", "Česko", enabled = false),
-        Source("e15", "E15", "https://www.e15.cz/", "Česko", enabled = false),
-        Source("lidovky", "Lidovky", "https://www.lidovky.cz/", "Česko", enabled = false),
-        Source("respekt", "Respekt", "https://www.respekt.cz/", "Česko", enabled = false),
-        Source("ceskenoviny", "České noviny (ČTK)", "https://www.ceskenoviny.cz/", "Česko", enabled = false),
-        Source("cnnprima", "CNN Prima News", "https://cnn.iprima.cz/", "Česko", enabled = false),
-        Source("tn", "TN.cz", "https://tn.nova.cz/", "Česko", enabled = false),
-        Source("echo24", "Echo24", "https://echo24.cz/", "Česko", enabled = false),
-        Source("forum24", "Forum24", "https://www.forum24.cz/", "Česko", enabled = false),
-        Source("reflex", "Reflex", "https://www.reflex.cz/", "Česko", enabled = false),
-        Source("blesk", "Blesk", "https://www.blesk.cz/", "Česko", enabled = false),
-        // Slovensko
-        Source("dennikn_sk", "Denník N (SK)", "https://dennikn.sk/", "Slovensko", enabled = false),
-        Source("sme", "SME", "https://www.sme.sk/", "Slovensko", enabled = false),
-        Source("aktuality_sk", "Aktuality.sk", "https://www.aktuality.sk/", "Slovensko", enabled = false),
-        // Svět
+    )
+
+    /** Výchozí weby do verze 0.8, pro toho, kdo si seznam nikdy neupravil, a nemá ho proto uložený. */
+    val beforeUpdate = all + listOf(
         Source("bbc", "BBC News", "https://www.bbc.com/news", "Svět"),
         Source("reuters", "Reuters", "https://www.reuters.com/", "Svět"),
         Source("apnews", "AP News", "https://apnews.com/", "Svět"),
-        Source("guardian", "The Guardian", "https://www.theguardian.com/international", "Svět", enabled = false),
-        Source("dw", "DW", "https://www.dw.com/en/", "Svět", enabled = false),
-        Source("euronews", "Euronews", "https://www.euronews.com/", "Svět", enabled = false),
-        Source("politico", "Politico Europe", "https://www.politico.eu/", "Svět", enabled = false),
-        Source("aljazeera", "Al Jazeera", "https://www.aljazeera.com/", "Svět", enabled = false),
-        Source("nytimes", "The New York Times", "https://www.nytimes.com/", "Svět", enabled = false),
-        Source("economist", "The Economist", "https://www.economist.com/", "Svět", enabled = false),
-        Source("ft", "Financial Times", "https://www.ft.com/", "Svět", enabled = false),
-        Source("tagesschau", "Tagesschau", "https://www.tagesschau.de/", "Svět", enabled = false),
-        Source("spiegel", "Der Spiegel", "https://www.spiegel.de/", "Svět", enabled = false),
-        Source("lemonde", "Le Monde", "https://www.lemonde.fr/", "Svět", enabled = false),
-        // Tech a věda
-        Source("zive", "Živě.cz", "https://www.zive.cz/", "Tech a věda", enabled = false),
-        Source("lupa", "Lupa.cz", "https://www.lupa.cz/", "Tech a věda", enabled = false),
-        Source("osel", "OSEL.cz", "https://www.osel.cz/", "Tech a věda", enabled = false),
-        Source("arstechnica", "Ars Technica", "https://arstechnica.com/", "Tech a věda", enabled = false),
-        Source("theverge", "The Verge", "https://www.theverge.com/", "Tech a věda", enabled = false),
-        Source("nature", "Nature News", "https://www.nature.com/news", "Tech a věda", enabled = false),
-        Source("sciencemag", "Science News", "https://www.science.org/news", "Tech a věda", enabled = false),
-        // Sport
-        Source("ctsport", "ČT sport", "https://sport.ceskatelevize.cz/", "Sport", enabled = false),
-        Source("sportcz", "Sport.cz", "https://www.sport.cz/", "Sport", enabled = false),
-        Source("isport", "iSport", "https://isport.blesk.cz/", "Sport", enabled = false),
     )
 }
 
@@ -95,18 +56,39 @@ fun List<Source>.groupedOrder(): List<Source> {
     return groups.flatMap { g -> filter { it.group == g } }
 }
 
-/** Doména bez www., pro porovnání, jestli už web v seznamu je. */
+/** Doména bez www. */
 fun hostOf(url: String): String =
     (android.net.Uri.parse(url).host ?: url).lowercase().removePrefix("www.")
 
+/** Weby, které v různých seznamech mají jinou doménu. */
+private val sameSites = mapOf(
+    "zpravy.aktualne.cz" to "aktualne.cz",
+    "ihned.cz" to "hn.cz",
+    "isport.cz" to "isport.blesk.cz",
+)
+
+/** Doména pro porovnání, jestli už web v seznamu je. */
+fun siteHost(url: String): String = hostOf(url).let { sameSites[it] ?: it }
+
+/** Stejná stránka bez ohledu na http/https, www. a lomítko na konci. */
+fun samePage(a: String, b: String): Boolean {
+    fun key(url: String) = siteHost(url) + url.substringAfter("://").dropWhile { it != '/' }.trimEnd('/')
+    return key(a) == key(b)
+}
+
 /** Uložený seznam "Moje weby". */
-class SourceStore(context: Context) {
+class SourceStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("zpravy", Context.MODE_PRIVATE)
 
-    private fun defaults() = Recommended.all.filter { it.enabled }
+    /** Seznam pro první spuštění. Hned se uloží, aby ho pozdější změna výchozích webů neovlivnila. */
+    private fun firstList(): List<Source> {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val updated = info.lastUpdateTime != info.firstInstallTime
+        return (if (updated) DefaultSites.beforeUpdate else DefaultSites.all).also(::save)
+    }
 
     fun load(): List<Source> {
-        val raw = prefs.getString("sources_v2", null) ?: return defaults()
+        val raw = prefs.getString("sources_v2", null) ?: return firstList()
         return try {
             val arr = JSONArray(raw)
             (0 until arr.length()).map { i ->
@@ -125,7 +107,7 @@ class SourceStore(context: Context) {
                 )
             }
         } catch (e: Exception) {
-            defaults()
+            DefaultSites.all
         }
     }
 
@@ -191,6 +173,11 @@ class AppSettings(context: Context) {
     var tabHintSeen: Boolean
         get() = prefs.getBoolean("hint_tabs", false)
         set(v) = prefs.edit().putBoolean("hint_tabs", v).apply()
+
+    /** Po spuštění otevřít první záložku zleva, jinak naposledy otevřený web. */
+    var startWithFirst: Boolean
+        get() = prefs.getBoolean("start_first", false)
+        set(v) = prefs.edit().putBoolean("start_first", v).apply()
 
     var lastTab: String?
         get() = prefs.getString("last_tab", null)

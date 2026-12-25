@@ -8,10 +8,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,7 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: () -> Unit, onDark: (Boole
     val scope = rememberCoroutineScope()
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     var adBlock by remember { mutableStateOf(settings.adBlock) }
+    var startWithFirst by remember { mutableStateOf(settings.startWithFirst) }
     var rememberNew by remember { mutableStateOf(settings.rememberNewSites) }
     var zoom by remember { mutableStateOf(settings.textZoom.toFloat()) }
     var menuScale by remember { mutableStateOf(settings.menuScale.toFloat()) }
@@ -37,6 +41,20 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: () -> Unit, onDark: (Boole
 
     Scaffold(topBar = { SimpleTopBar("Nastavení", onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            GroupHeader("Po spuštění otevřít")
+            Column(Modifier.selectableGroup()) {
+                listOf(false to "Poslední otevřený web", true to "První záložku zleva").forEach { (first, label) ->
+                    ListItem(
+                        modifier = Modifier.selectable(selected = startWithFirst == first, role = Role.RadioButton) {
+                            startWithFirst = first
+                            settings.startWithFirst = first
+                        },
+                        headlineContent = { Text(label) },
+                        leadingContent = { RadioButton(selected = startWithFirst == first, onClick = null) },
+                    )
+                }
+            }
+
             GroupHeader("Blokování reklam")
             ListItem(
                 headlineContent = { Text("Blokovat reklamy") },
@@ -167,8 +185,8 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: () -> Unit, onDark: (Boole
                     updatingCatalog = true
                     scope.launch {
                         try {
-                            withContext(Dispatchers.IO) { Catalog.download(context) }
-                            Toast.makeText(context, "Katalog aktualizován", Toast.LENGTH_SHORT).show()
+                            withContext(Dispatchers.IO) { CzechMedia.download(context); Catalog.download(context) }
+                            Toast.makeText(context, "Katalogy aktualizovány", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Toast.makeText(context, "Aktualizace selhala: ${e.message}", Toast.LENGTH_LONG).show()
                         } finally {
@@ -176,8 +194,8 @@ fun SettingsScreen(settings: AppSettings, onTextZoom: () -> Unit, onDark: (Boole
                         }
                     }
                 },
-                headlineContent = { Text(if (updatingCatalog) "Aktualizuji…" else "Aktualizovat katalog webů") },
-                supportingContent = { Text("Data z Wikidat (datahub.io), aktualizují se jednou měsíčně.") },
+                headlineContent = { Text(if (updatingCatalog) "Aktualizuji…" else "Aktualizovat katalogy webů") },
+                supportingContent = { Text("České weby z Mapy médií NFNŽ, weby ze světa z Wikidat (datahub.io). Samy se obnovují jednou měsíčně.") },
             )
 
             GroupHeader("O aplikaci")

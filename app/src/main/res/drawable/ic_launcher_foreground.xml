@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Noviny. Souřadnice odpovídají předloze 1932 × 1932, zmenšené tak, aby se vešly do kulaté masky. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.0331"
+        android:scaleY="0.0331"
+        android:translateX="22.02"
+        android:translateY="22.02">
+        <path
+            android:pathData="M465,1465 V373 A88,88 0 0 1 553,285 H1559 A88,88 0 0 1 1647,373 V1515 A132,132 0 0 1 1515,1647 H417 A132,132 0 0 1 285,1515 V602 A88,88 0 0 1 373,514 H465 M646,511 H966 V873 H646 Z M1147,567 H1467 M1147,816 H1467 M646,1123 H1467 M646,1372 H966 M1147,1372 H1467"
+            android:strokeColor="#FF371E"
+            android:strokeWidth="88"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

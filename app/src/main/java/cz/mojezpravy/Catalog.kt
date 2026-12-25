@@ -1,12 +1,8 @@
 package cz.mojezpravy
 
-import android.content.Context
-import java.io.File
-import java.io.IOException
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Katalog zpravodajských webů z Wikidat, jak ho každý měsíc publikuje Datahub
@@ -32,29 +28,14 @@ val czech: Locale = Locale.Builder().setLanguage("cs").setRegion("CZ").build()
 fun String.searchable(): String =
     Normalizer.normalize(this, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
-object Catalog {
-    const val URL = "https://datahub.io/core/news-outlets/_r/-/data/news-outlets.csv"
-    private const val FILE = "news-outlets.csv"
-
+object Catalog : Dataset<CatalogEntry>("https://datahub.io/core/news-outlets/_r/-/data/news-outlets.csv", "news-outlets.csv") {
     /** Kód pro média, u kterých země v datech chybí. */
     const val NO_COUNTRY = ""
 
+    /** Výběr bez omezení na jednu zemi. */
+    const val ALL_COUNTRIES = "*"
+
     private val COUNTRY_CODE = Regex("[A-Z]{2}")
-
-    private fun file(context: Context) = File(context.filesDir, FILE)
-
-    fun hasCache(context: Context) = file(context).exists()
-
-    fun isOld(context: Context) =
-        System.currentTimeMillis() - file(context).lastModified() > TimeUnit.DAYS.toMillis(30)
-
-    /** Stáhne katalog. Volat mimo hlavní vlákno. */
-    fun download(context: Context) {
-        downloadTo(URL, file(context), check = { if (parse(it.readText()).isEmpty()) throw IOException("Katalog je prázdný") })
-    }
-
-    /** Načte katalog z telefonu. Volat mimo hlavní vlákno. */
-    fun load(context: Context): List<CatalogEntry> = parse(file(context).readText())
 
     /** Země podle české abecedy, na konci média bez uvedené země. */
     fun countries(entries: List<CatalogEntry>): List<CountryOption> {
@@ -65,14 +46,17 @@ object Catalog {
             .sortedWith(compareBy<CountryOption> { it.code == NO_COUNTRY }.thenBy(collator) { it.name })
     }
 
-    /** Média jedné země od nejznámějšího, každý web jen jednou. */
+    /** Média jedné země (nebo všech) od nejznámějšího, každý web jen jednou. */
     fun inCountry(entries: List<CatalogEntry>, code: String): List<CatalogEntry> =
-        entries.filter { if (code == NO_COUNTRY) it.countryCodes.isEmpty() else code in it.countryCodes }
+        entries.filter { code == ALL_COUNTRIES || if (code == NO_COUNTRY) it.countryCodes.isEmpty() else code in it.countryCodes }
             .sortedByDescending { it.prominence }
             .distinctBy { siteKey(it.website) }
 
-    fun countryName(code: String): String =
-        if (code == NO_COUNTRY) "Bez uvedené země" else Locale.Builder().setRegion(code).build().getDisplayCountry(czech)
+    fun countryName(code: String): String = when (code) {
+        NO_COUNTRY -> "Bez uvedené země"
+        ALL_COUNTRIES -> "Všechny země"
+        else -> Locale.Builder().setRegion(code).build().getDisplayCountry(czech)
+    }
 
     /** Adresa bez http(s), www. a koncového lomítka, pro hledání duplicit. */
     private fun siteKey(url: String) =
@@ -105,7 +89,7 @@ object Catalog {
         return languageNames[key] ?: languageNames[key.substringAfterLast(' ')] ?: english
     }
 
-    fun parse(text: String): List<CatalogEntry> {
+    override fun parse(text: String): List<CatalogEntry> {
         val rows = parseCsv(text)
         if (rows.isEmpty()) return emptyList()
         // Sloupce hledáme podle názvu v hlavičce, aby změna pořadí nevadila.

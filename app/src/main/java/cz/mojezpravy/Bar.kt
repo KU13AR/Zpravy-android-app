@@ -94,6 +94,10 @@ fun List<BarItem>.createFolder(name: String, siteId: String? = null): List<BarIt
     return toMutableList().apply { add(position, folder) }.moveToFolder(siteId, folder.id)
 }
 
+/** První viditelný web zleva. U složky je to její první web. */
+fun List<BarItem>.firstSite(visible: Set<String>): String? =
+    flatMap { if (it is FolderItem) it.sites else listOf((it as SiteItem).siteId) }.firstOrNull { it in visible }
+
 /** Přerovná viditelné položky podle klíčů, neviditelné (prázdné složky) zůstanou na místě. */
 fun List<BarItem>.reorder(keys: List<String>): List<BarItem> = reorderBy(keys) { it.key }
 

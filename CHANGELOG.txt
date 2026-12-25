@@ -1,0 +1,28 @@
+ZPRÁVY – SEZNAM ZMĚN
+
+Verze 0.8.2 (25. 12. 2026)
+Změny oproti verzi 0.7.3
+
+Přidávání webů
+- Nová volba České weby: 399 webů v 8 kategoriích s popisem, hledáním a náhledem.
+  Zdroj: Mapa médií, Nadační fond nezávislé žurnalistiky (licence ODC-BY).
+- Volba Doporučené je zrušena, její hlavní české weby najdete v Českých webech.
+- Katalog se jmenuje Weby ze světa a začíná všemi zeměmi místo Česka.
+- Zadat ručně: stačí adresa, název si aplikace zjistí sama. Přibyl náhled
+  a upozornění na web, který už v seznamu je.
+- Stejný web se pozná i pod jinou adresou, třeba ihned.cz a hn.cz.
+
+Spuštění a vzhled
+- Nová volba v Nastavení „Po spuštění otevřít“: poslední web, nebo první záložka.
+- Nová ikona aplikace.
+- Po první instalaci je v záložkách 8 českých webů místo 11.
+  Při aktualizaci se váš seznam webů nezmění.
+
+Drobnosti
+- Seznamy webů fungují po prvním stažení i bez internetu a opakovaně se otevírají hned.
+- Srozumitelnější hlášky, když se seznam nepodaří stáhnout.
+- „Aktualizovat katalogy webů“ v Nastavení obnoví oba seznamy.
+
+Instalace
+- APK se instaluje přes starší verzi, data zůstanou. Aplikaci před instalací
+  raději úplně zavřete.
